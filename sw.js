@@ -1,13 +1,16 @@
-const CACHE_NAME = 'bevasarlolista-cache-v4';
+const CACHE_NAME = 'bevasarlolista-cache-v16';
 
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './js/i18n.js',
   './js/data.js',
   './js/ui.js',
   './js/pwa.js',
   './js/ai.js',
+  './js/help.js',
+  './js/mcp.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

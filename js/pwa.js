@@ -7,6 +7,14 @@
   const updateBanner = document.getElementById('sw-update-banner');
   const updateBtn = document.getElementById('btn-sw-update');
 
+  function tr(key, fallback) {
+    const i18n = window.BevasarlolistaI18N;
+    if (i18n && typeof i18n.t === 'function') {
+      return i18n.t(key);
+    }
+    return fallback;
+  }
+
   let deferredPrompt = null;
   let waitingWorker = null;
   let refreshing = false;
@@ -27,35 +35,61 @@
     const isFirefox = /Firefox/i.test(ua);
 
     if (isIOS) {
-      return 'iOS Safari: koppints a Megosztás ikonra, majd válaszd a „Főképernyőhöz adás” opciót.';
+      return tr(
+        'pwa.hintIOS',
+        'iOS Safari: koppints a Megosztás ikonra, majd válaszd a „Főképernyőhöz adás” opciót.'
+      );
     }
     if (isFirefox) {
-      return 'Firefox: a böngésző menüjéből add hozzá a kezdőképernyőhöz vagy a könyvjelzőkhöz.';
+      return tr(
+        'pwa.hintFirefox',
+        'Firefox: a böngésző menüjéből add hozzá a kezdőképernyőhöz vagy a könyvjelzőkhöz.'
+      );
     }
-    return 'A böngésző menüjében válaszd a „Telepítés” vagy „Hozzáadás a kezdőképernyőhöz” lehetőséget.';
+    return tr(
+      'pwa.hintGeneric',
+      'A böngésző menüjében válaszd a „Telepítés” vagy „Hozzáadás a kezdőképernyőhöz” lehetőséget.'
+    );
   }
 
+  let justInstalled = false;
+
   function updateInstallUI() {
+    if (updateBtn) {
+      updateBtn.textContent = userRequestedUpdate
+        ? tr('update.updating', 'Frissítés...')
+        : tr('update.btn', 'Frissítés');
+    }
+
     if (!installBtn || !installNote || !statusBadge) return;
 
-    if (isStandalone()) {
+    if (justInstalled || isStandalone()) {
       installBtn.hidden = true;
-      statusBadge.textContent = 'Telepítve';
+      statusBadge.textContent = tr('pwa.badgeInstalled', 'Telepítve');
       statusBadge.classList.add('is-installed');
-      installNote.textContent =
-        'Az alkalmazás telepített, önálló módban fut és offline is elérhető.';
+      installNote.textContent = justInstalled
+        ? tr(
+            'pwa.noteJustInstalled',
+            'Sikeresen telepítve! Most már a kezdőképernyőről is megnyithatod.'
+          )
+        : tr(
+            'pwa.noteInstalled',
+            'Az alkalmazás telepített, önálló módban fut és offline is elérhető.'
+          );
       return;
     }
 
     statusBadge.classList.remove('is-installed');
 
     if (deferredPrompt) {
-      statusBadge.textContent = 'Telepíthető';
+      statusBadge.textContent = tr('pwa.badgeInstallable', 'Telepíthető');
       installBtn.hidden = false;
-      installNote.textContent =
-        'Telepítsd egy koppintással a gyorsabb és offline eléréshez.';
+      installNote.textContent = tr(
+        'pwa.noteInstallable',
+        'Telepítsd egy koppintással a gyorsabb és offline eléréshez.'
+      );
     } else {
-      statusBadge.textContent = 'Web';
+      statusBadge.textContent = tr('pwa.badgeWeb', 'Web');
       installBtn.hidden = true;
       installNote.textContent = getManualInstallHint();
     }
@@ -77,17 +111,8 @@
 
     window.addEventListener('appinstalled', () => {
       deferredPrompt = null;
-      if (statusBadge) {
-        statusBadge.textContent = 'Telepítve';
-        statusBadge.classList.add('is-installed');
-      }
-      if (installBtn) {
-        installBtn.hidden = true;
-      }
-      if (installNote) {
-        installNote.textContent =
-          'Sikeresen telepítve! Most már a kezdőképernyőről is megnyithatod.';
-      }
+      justInstalled = true;
+      updateInstallUI();
     });
 
     if (installBtn) {
@@ -108,7 +133,7 @@
         if (waitingWorker) {
           userRequestedUpdate = true;
           updateBtn.disabled = true;
-          updateBtn.textContent = 'Frissítés...';
+          updateBtn.textContent = tr('update.updating', 'Frissítés...');
           waitingWorker.postMessage({ type: 'SKIP_WAITING' });
         }
       });
@@ -117,6 +142,13 @@
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     if (typeof mediaQuery.addEventListener === 'function') {
       mediaQuery.addEventListener('change', updateInstallUI);
+    }
+
+    if (
+      window.BevasarlolistaI18N &&
+      typeof window.BevasarlolistaI18N.onChange === 'function'
+    ) {
+      window.BevasarlolistaI18N.onChange(updateInstallUI);
     }
   }
 

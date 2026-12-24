@@ -7,6 +7,8 @@
   var MAX_IMAGE_SIDE_PX = 1280;
   var IMAGE_JPEG_QUALITY = 0.85;
   var TEXT_FILE_EXTENSIONS = ['.txt', '.csv', '.md', '.json'];
+  var CUSTOM_PRESET_ID = '__custom__';
+  var GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
 
   var API = {
     settings: './api/ai/settings',
@@ -15,11 +17,40 @@
     confirm: './api/ai/confirm'
   };
 
-  var DEFAULT_QUICK_PROMPTS = [
-    'Milyen tételek vannak a listán?',
-    'Hozz létre egy hétvégi listát',
-    'Adj hozzá tejet, kenyeret és tojást'
-  ];
+  var I18N = global.BevasarlolistaI18N;
+
+  function tr(key, params, fallback) {
+    if (I18N && typeof I18N.t === 'function') {
+      return I18N.t(key, params);
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
+  function getCurrentLang() {
+    if (I18N && typeof I18N.getLang === 'function') {
+      return I18N.getLang();
+    }
+    return 'hu';
+  }
+
+  function getCurrentCurrency() {
+    if (I18N && typeof I18N.getCurrency === 'function') {
+      return I18N.getCurrency();
+    }
+    return 'HUF';
+  }
+
+  function getQuickPrompts() {
+    return [
+      tr('ai.quickPrompt1', null, 'Milyen tételek vannak a listán?'),
+      tr('ai.quickPrompt2', null, 'Hozz létre egy hétvégi listát'),
+      tr('ai.quickPrompt3', null, 'Adj hozzá tejet, kenyeret és tojást')
+    ];
+  }
+
+  function getDefaultAssistantName() {
+    return tr('ai.defaultName', null, 'Bevásárló Asszisztens');
+  }
 
   var state = {
     isOpen: false,
@@ -27,18 +58,28 @@
     isLoading: false,
     settingsLoaded: false,
     settings: {
+      provider: 'openai',
       baseUrl: '',
       hasApiKey: false,
       apiKeyMasked: '',
       model: '',
+      fallbackEnabled: false,
+      fallbackProvider: 'openai',
+      fallbackBaseUrl: '',
+      hasFallbackApiKey: false,
+      fallbackApiKeyMasked: '',
+      fallbackModel: '',
       assistantName: 'Bevásárló Asszisztens',
       presetId: '',
       systemPrompt: '',
       updatedAt: null
     },
     presets: [],
+    pendingPresetId: null,
     models: [],
+    fallbackModels: [],
     clearApiKeyPending: false,
+    clearFallbackApiKeyPending: false,
     messages: [],
     attachments: [],
     recognition: null,
@@ -153,7 +194,7 @@
     if (!response.ok || (data && data.ok === false)) {
       var errMsg =
         (data && (data.error || data.message)) ||
-        'Szerverhiba (HTTP ' + response.status + ').';
+        tr('ai.errServer', { status: response.status }, 'Szerverhiba (HTTP ' + response.status + ').');
       var error = new Error(errMsg);
       error.status = response.status;
       error.data = data;
@@ -208,6 +249,7 @@
 
     el.viewSettings = document.getElementById('ai-view-settings');
     el.settingsForm = document.getElementById('ai-settings-form');
+    el.settingProvider = document.getElementById('ai-setting-provider');
     el.settingBaseUrl = document.getElementById('ai-setting-base-url');
     el.settingApiKey = document.getElementById('ai-setting-api-key');
     el.keyStatus = document.getElementById('ai-key-status');
@@ -217,8 +259,23 @@
     el.modelsFeedback = document.getElementById('ai-models-feedback');
     el.modelSelect = document.getElementById('ai-model-select');
     el.settingModel = document.getElementById('ai-setting-model');
+    el.settingFallbackEnabled = document.getElementById('ai-setting-fallback-enabled');
+    el.fallbackFields = document.getElementById('ai-fallback-fields');
+    el.settingFallbackProvider = document.getElementById('ai-setting-fallback-provider');
+    el.settingFallbackBaseUrl = document.getElementById('ai-setting-fallback-base-url');
+    el.settingFallbackApiKey = document.getElementById('ai-setting-fallback-api-key');
+    el.fallbackKeyStatus = document.getElementById('ai-fallback-key-status');
+    el.fallbackKeyStatusText = document.getElementById('ai-fallback-key-status-text');
+    el.btnClearFallbackKey = document.getElementById('ai-btn-clear-fallback-key');
+    el.btnFetchFallbackModels = document.getElementById('ai-btn-fetch-fallback-models');
+    el.fallbackModelsFeedback = document.getElementById('ai-fallback-models-feedback');
+    el.fallbackModelSelect = document.getElementById('ai-fallback-model-select');
+    el.settingFallbackModel = document.getElementById('ai-setting-fallback-model');
     el.settingName = document.getElementById('ai-setting-name');
     el.settingPreset = document.getElementById('ai-setting-preset');
+    el.presetConfirm = document.getElementById('ai-preset-confirm');
+    el.btnPresetCancel = document.getElementById('ai-btn-preset-cancel');
+    el.btnPresetConfirm = document.getElementById('ai-btn-preset-confirm');
     el.settingPrompt = document.getElementById('ai-setting-prompt');
     el.settingsFeedback = document.getElementById('ai-settings-feedback');
     el.btnSaveSettings = document.getElementById('ai-btn-save-settings');
@@ -377,7 +434,7 @@
   // ============================================================================
 
   function updateHeaderAndStatus() {
-    var name = (state.settings && state.settings.assistantName) || 'Bevásárló Asszisztens';
+    var name = (state.settings && state.settings.assistantName) || getDefaultAssistantName();
     var model = (state.settings && state.settings.model) || '';
 
     if (el.assistantName) {
@@ -386,11 +443,11 @@
     if (el.modelBadge) {
       if (model) {
         el.modelBadge.textContent = model;
-        el.modelBadge.title = 'Aktív modell: ' + model;
+        el.modelBadge.title = tr('ai.activeModelTitle', { model: model }, 'Aktív modell: ' + model);
         el.modelBadge.hidden = false;
       } else {
-        el.modelBadge.textContent = 'Nincs modell';
-        el.modelBadge.title = 'Állítsd be a modellt a fogaskerék ikonnal';
+        el.modelBadge.textContent = tr('ai.noModel', null, 'Nincs modell');
+        el.modelBadge.title = tr('ai.noModelTitle', null, 'Állítsd be a modellt a fogaskerék ikonnal');
         el.modelBadge.hidden = false;
       }
     }
@@ -399,13 +456,13 @@
       el.fabStatus.classList.remove('is-ready', 'is-busy', 'is-warn');
       if (state.isLoading) {
         el.fabStatus.classList.add('is-busy');
-        el.fabStatus.title = 'Az asszisztens gondolkodik...';
+        el.fabStatus.title = tr('ai.statusBusy', null, 'Az asszisztens gondolkodik...');
       } else if (state.settings && state.settings.baseUrl && state.settings.model) {
         el.fabStatus.classList.add('is-ready');
-        el.fabStatus.title = 'AI asszisztens kész';
+        el.fabStatus.title = tr('ai.statusReady', null, 'AI asszisztens kész');
       } else {
         el.fabStatus.classList.add('is-warn');
-        el.fabStatus.title = 'AI asszisztens beállításra vár';
+        el.fabStatus.title = tr('ai.statusWarn', null, 'AI asszisztens beállításra vár');
       }
     }
   }
@@ -521,21 +578,23 @@
     }
 
     if (state.messages.length === 0) {
-      var name = escapeHtml((state.settings && state.settings.assistantName) || 'Bevásárló Asszisztens');
+      var rawName = (state.settings && state.settings.assistantName) || getDefaultAssistantName();
       var configuredHint =
         state.settings && state.settings.baseUrl && state.settings.model
-          ? 'Kérdezz bármit a listáidról, diktálj tételeket, vagy csatolj képet, szöveget vagy PDF-et.'
-          : 'Kezdéshez kattints a fejlécben a fogaskerékre, és állítsd be az AI végpontot és modellt.';
+          ? tr('ai.welcomeConfigured', null, 'Kérdezz bármit a listáidról, diktálj tételeket, vagy csatolj képet, szöveget vagy PDF-et.')
+          : tr('ai.welcomeUnconfigured', null, 'Kezdéshez kattints a fejlécben a fogaskerékre, és állítsd be az AI végpontot és modellt.');
 
-      var chipsHtml = DEFAULT_QUICK_PROMPTS.map(function (prompt) {
-        return (
-          '<button type="button" class="ai-quick-btn" data-prompt="' +
-          escapeHtml(prompt) +
-          '">' +
-          escapeHtml(prompt) +
-          '</button>'
-        );
-      }).join('');
+      var chipsHtml = getQuickPrompts()
+        .map(function (prompt) {
+          return (
+            '<button type="button" class="ai-quick-btn" data-prompt="' +
+            escapeHtml(prompt) +
+            '">' +
+            escapeHtml(prompt) +
+            '</button>'
+          );
+        })
+        .join('');
 
       el.messages.innerHTML =
         '<div class="ai-welcome">' +
@@ -545,8 +604,8 @@
         '<path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>' +
         '</svg>' +
         '</div>' +
-        '<h3 class="ai-welcome-title">Szia! Én vagyok a ' +
-        name +
+        '<h3 class="ai-welcome-title">' +
+        escapeHtml(tr('ai.welcomeTitle', { name: rawName }, 'Szia! Én vagyok a ' + rawName)) +
         '</h3>' +
         '<p class="ai-welcome-text">' +
         escapeHtml(configuredHint) +
@@ -578,17 +637,19 @@
           '</div>';
       }
 
+      var isEn = getCurrentLang() === 'en';
       var actionsHtml = '';
       if (Array.isArray(msg.executedActions) && msg.executedActions.length > 0) {
         actionsHtml =
           '<div class="ai-actions-list">' +
           msg.executedActions
             .map(function (act) {
+              var summaryText = isEn ? act.summaryEn || act.summary : act.summary;
               return (
                 '<div class="ai-action-badge">' +
                 '<span class="ai-action-check" aria-hidden="true">✓</span>' +
                 '<span>' +
-                escapeHtml(act.summary || act.toolName || 'Művelet végrehajtva') +
+                escapeHtml(summaryText || act.toolName || tr('ai.actionDoneFallback', null, 'Művelet végrehajtva')) +
                 '</span>' +
                 '</div>'
               );
@@ -622,37 +683,52 @@
                   '<div class="ai-pending-actions">' +
                   '<button type="button" class="btn ai-btn-approve" data-confirm-token="' +
                   escapeHtml(pa.token) +
-                  '" data-confirm-approve="true">Jóváhagyás</button>' +
+                  '" data-confirm-approve="true">' +
+                  escapeHtml(tr('ai.btnApprove', null, 'Jóváhagyás')) +
+                  '</button>' +
                   '<button type="button" class="btn ai-btn-reject" data-confirm-token="' +
                   escapeHtml(pa.token) +
-                  '" data-confirm-approve="false">Elvetés</button>' +
+                  '" data-confirm-approve="false">' +
+                  escapeHtml(tr('ai.btnReject', null, 'Elvetés')) +
+                  '</button>' +
                   '</div>';
               } else if (status === 'loading') {
-                controls = '<div class="ai-pending-status">Feldolgozás...</div>';
+                controls = '<div class="ai-pending-status">' + escapeHtml(tr('ai.pendingLoading', null, 'Feldolgozás...')) + '</div>';
               } else if (status === 'approved') {
                 controls =
-                  '<div class="ai-pending-status is-approved">✓ Jóváhagyva' +
+                  '<div class="ai-pending-status is-approved">' +
+                  escapeHtml(tr('ai.pendingApproved', null, '✓ Jóváhagyva')) +
                   (pa.resultSummary ? ': ' + escapeHtml(pa.resultSummary) : '') +
                   '</div>';
               } else if (status === 'rejected') {
                 controls =
-                  '<div class="ai-pending-status is-rejected">Elvetve' +
+                  '<div class="ai-pending-status is-rejected">' +
+                  escapeHtml(tr('ai.pendingRejected', null, 'Elvetve')) +
                   (pa.resultSummary ? ': ' + escapeHtml(pa.resultSummary) : '') +
                   '</div>';
               } else if (status === 'error') {
                 controls =
-                  '<div class="ai-pending-status is-error">Hiba: ' +
-                  escapeHtml(pa.resultSummary || 'Sikertelen művelet') +
+                  '<div class="ai-pending-status is-error">' +
+                  escapeHtml(
+                    tr(
+                      'ai.pendingError',
+                      { msg: pa.resultSummary || tr('ai.pendingErrorFallback', null, 'Sikertelen művelet') },
+                      'Hiba: ' + (pa.resultSummary || 'Sikertelen művelet')
+                    )
+                  ) +
                   '</div>';
               }
+
+              var pendingTitle = isEn ? pa.titleEn || pa.title : pa.title;
+              var pendingDesc = isEn ? pa.descriptionEn || pa.description : pa.description;
 
               return (
                 '<div class="ai-pending-card">' +
                 '<div class="ai-pending-title">' +
-                escapeHtml(pa.title || 'Jóváhagyás szükséges') +
+                escapeHtml(pendingTitle || tr('ai.confirmTitleFallback', null, 'Jóváhagyás szükséges')) +
                 '</div>' +
                 '<div class="ai-pending-desc">' +
-                escapeHtml(pa.description || '') +
+                escapeHtml(pendingDesc || '') +
                 '</div>' +
                 controls +
                 '</div>'
@@ -660,6 +736,23 @@
             })
             .join('') +
           '</div>';
+      }
+
+      var fallbackHtml = '';
+      if (msg.usedFallback === true) {
+        var fbModel = msg.model || 'fallback';
+        var fbText = msg.fallbackReason
+          ? tr(
+              'ai.fallbackBadge',
+              { model: fbModel, reason: msg.fallbackReason },
+              'Tartalék modell válaszolt: ' + fbModel + ' (' + msg.fallbackReason + ')'
+            )
+          : tr(
+              'ai.fallbackBadgeNoReason',
+              { model: fbModel },
+              'Tartalék modell válaszolt: ' + fbModel
+            );
+        fallbackHtml = '<div class="ai-fallback-badge" role="note">' + escapeHtml(fbText) + '</div>';
       }
 
       html.push(
@@ -674,6 +767,7 @@
           actionsHtml +
           warningsHtml +
           pendingHtml +
+          fallbackHtml +
           '</div>' +
           '</div>'
       );
@@ -683,7 +777,7 @@
       html.push(
         '<div class="ai-msg ai-msg--assistant ai-msg--typing">' +
           '<div class="ai-msg-bubble">' +
-          '<span class="ai-typing-dots" aria-label="Válasz készül">' +
+          '<span class="ai-typing-dots" aria-label="' + escapeHtml(tr('ai.typingAria', null, 'Válasz készül')) + '">' +
           '<span></span><span></span><span></span>' +
           '</span>' +
           '</div>' +
@@ -732,7 +826,7 @@
     state.messages.push({
       id: generateLocalId('msg'),
       role: 'user',
-      content: text || '(Csatolt fájl)',
+      content: text || tr('ai.attachedFilePlaceholder', null, '(Csatolt fájl)'),
       attachmentNames: attachmentNames
     });
 
@@ -777,7 +871,9 @@
         body: {
           messages: apiMessages,
           attachments: apiAttachments,
-          activeListId: getActiveListId()
+          activeListId: getActiveListId(),
+          lang: getCurrentLang(),
+          currency: getCurrentCurrency()
         }
       });
 
@@ -787,7 +883,9 @@
               token: p.token,
               toolName: p.toolName,
               title: p.title,
+              titleEn: p.titleEn,
               description: p.description,
+              descriptionEn: p.descriptionEn,
               status: 'pending',
               resultSummary: ''
             };
@@ -797,10 +895,13 @@
       state.messages.push({
         id: generateLocalId('msg'),
         role: 'assistant',
-        content: response.reply || 'Kész.',
+        content: response.reply || tr('ai.replyDoneFallback', null, 'Kész.'),
         executedActions: Array.isArray(response.executedActions) ? response.executedActions : [],
         pendingActions: pending,
-        warnings: Array.isArray(response.warnings) ? response.warnings : []
+        warnings: Array.isArray(response.warnings) ? response.warnings : [],
+        usedFallback: Boolean(response.usedFallback),
+        model: response.model || '',
+        fallbackReason: response.fallbackReason || ''
       });
 
       if (response.model && state.settings && !state.settings.model) {
@@ -815,7 +916,7 @@
         id: generateLocalId('msg'),
         role: 'assistant',
         isError: true,
-        content: err && err.message ? err.message : 'Nem sikerült elérni az AI asszisztenst.'
+        content: err && err.message ? err.message : tr('ai.errReach', null, 'Nem sikerült elérni az AI asszisztenst.')
       });
     } finally {
       setBusy(false);
@@ -864,7 +965,7 @@
       }
     } catch (err) {
       action.status = 'error';
-      action.resultSummary = (err && err.message) || 'A megerősítés sikertelen.';
+      action.resultSummary = (err && err.message) || tr('ai.errConfirm', null, 'A megerősítés sikertelen.');
     }
 
     renderMessages();
@@ -903,7 +1004,7 @@
         resolve(String(reader.result || ''));
       };
       reader.onerror = function () {
-        reject(new Error('Nem sikerült beolvasni a fájlt: ' + file.name));
+        reject(new Error(tr('ai.fileReadError', { name: file.name }, 'Nem sikerült beolvasni a fájlt: ' + file.name)));
       };
       reader.readAsText(file, 'utf-8');
     });
@@ -916,7 +1017,7 @@
         resolve(String(reader.result || ''));
       };
       reader.onerror = function () {
-        reject(new Error('Nem sikerült beolvasni a fájlt: ' + file.name));
+        reject(new Error(tr('ai.fileReadError', { name: file.name }, 'Nem sikerült beolvasni a fájlt: ' + file.name)));
       };
       reader.readAsDataURL(file);
     });
@@ -942,7 +1043,7 @@
           canvas.height = height;
           var ctx = canvas.getContext('2d');
           if (!ctx) {
-            reject(new Error('A kép átméretezése nem sikerült.'));
+            reject(new Error(tr('ai.imgResizeError', null, 'A kép átméretezése nem sikerült.')));
             return;
           }
           ctx.drawImage(img, 0, 0, width, height);
@@ -951,7 +1052,7 @@
           resolve(commaIndex >= 0 ? outUrl.slice(commaIndex + 1) : outUrl);
         };
         img.onerror = function () {
-          reject(new Error('Nem sikerült betölteni a képet: ' + file.name));
+          reject(new Error(tr('ai.imgLoadError', { name: file.name }, 'Nem sikerült betölteni a képet: ' + file.name)));
         };
         img.src = dataUrl;
       });
@@ -980,7 +1081,7 @@
           '</span>' +
           '<button type="button" class="ai-att-remove" data-remove-att="' +
           escapeHtml(att.id) +
-          '" aria-label="Csatolmány eltávolítása">×</button>' +
+          '" aria-label="' + escapeHtml(tr('ai.removeAttachmentAria', null, 'Csatolmány eltávolítása')) + '">×</button>' +
           '</span>'
         );
       })
@@ -999,7 +1100,7 @@
       try {
         if (!isImageFile(file) && file.size > MAX_ATTACHMENT_BYTES) {
           showInlineNotice(
-            'A fájl túl nagy (max. 15 MB): ' + file.name,
+            tr('ai.fileTooLarge', { name: file.name }, 'A fájl túl nagy (max. 15 MB): ' + file.name),
             true
           );
           continue;
@@ -1030,10 +1131,10 @@
             textContent: textContent
           });
         } else {
-          showInlineNotice('Nem támogatott fájltípus: ' + file.name, true);
+          showInlineNotice(tr('ai.fileUnsupported', { name: file.name }, 'Nem támogatott fájltípus: ' + file.name), true);
         }
       } catch (err) {
-        showInlineNotice(err && err.message ? err.message : 'Fájlfeldolgozási hiba.', true);
+        showInlineNotice(err && err.message ? err.message : tr('ai.fileProcessError', null, 'Fájlfeldolgozási hiba.'), true);
       }
     }
 
@@ -1064,8 +1165,8 @@
       el.btnMic.classList.remove('is-recording');
       el.btnMic.setAttribute('aria-pressed', 'false');
       el.btnMic.title = getSpeechRecognitionCtor()
-        ? 'Diktálás (magyar)'
-        : 'A böngésző nem támogatja a hangalapú diktálást';
+        ? tr('ai.micTitle', null, 'Diktálás (magyar)')
+        : tr('ai.micUnsupported', null, 'A böngésző nem támogatja a hangalapú diktálást');
     }
   }
 
@@ -1073,7 +1174,7 @@
     var SpeechCtor = getSpeechRecognitionCtor();
     if (!SpeechCtor) {
       showInlineNotice(
-        'Ez a böngésző nem támogatja a hangalapú diktálást (Web Speech API).',
+        tr('ai.micUnsupportedNotice', null, 'Ez a böngésző nem támogatja a hangalapú diktálást (Web Speech API).'),
         true
       );
       return;
@@ -1087,7 +1188,7 @@
     clearInlineNotice();
     try {
       var recognition = new SpeechCtor();
-      recognition.lang = 'hu-HU';
+      recognition.lang = getCurrentLang() === 'en' ? 'en-US' : 'hu-HU';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
@@ -1096,7 +1197,7 @@
         if (el.btnMic) {
           el.btnMic.classList.add('is-recording');
           el.btnMic.setAttribute('aria-pressed', 'true');
-          el.btnMic.title = 'Diktálás folyamatban... kattints a leállításhoz';
+          el.btnMic.title = tr('ai.micRecordingTitle', null, 'Diktálás folyamatban... kattints a leállításhoz');
         }
       };
 
@@ -1123,9 +1224,9 @@
       recognition.onerror = function (event) {
         var code = event && event.error ? event.error : '';
         if (code === 'not-allowed' || code === 'service-not-allowed') {
-          showInlineNotice('Nincs engedélyezve a mikrofon hozzáférés.', true);
+          showInlineNotice(tr('ai.micDenied', null, 'Nincs engedélyezve a mikrofon hozzáférés.'), true);
         } else if (code && code !== 'no-speech' && code !== 'aborted') {
-          showInlineNotice('Diktálási hiba: ' + code, true);
+          showInlineNotice(tr('ai.micError', { code: code }, 'Diktálási hiba: ' + code), true);
         }
       };
 
@@ -1137,7 +1238,7 @@
       recognition.start();
     } catch (err) {
       stopRecording();
-      showInlineNotice('Nem sikerült elindítani a diktálást.', true);
+      showInlineNotice(tr('ai.micStartError', null, 'Nem sikerült elindítani a diktálást.'), true);
     }
   }
 
@@ -1163,33 +1264,127 @@
     el.settingsFeedback.classList.remove('is-error');
   }
 
+  function getPresetDisplayName(p) {
+    if (!p) {
+      return '';
+    }
+    if (getCurrentLang() === 'en') {
+      return p.nameEn || p.label || p.name || p.id;
+    }
+    return p.label || p.name || p.id;
+  }
+
+  function getPresetPrompt(p, lang) {
+    if (!p) {
+      return '';
+    }
+    if (lang === 'en') {
+      return String(p.systemPromptEn || p.systemPrompt || '');
+    }
+    return String(p.systemPrompt || '');
+  }
+
+  function findPresetById(presetId) {
+    for (var i = 0; i < state.presets.length; i++) {
+      if (state.presets[i] && state.presets[i].id === presetId) {
+        return state.presets[i];
+      }
+    }
+    return null;
+  }
+
+  function findMatchingPresetId(promptText) {
+    var trimmed = String(promptText == null ? '' : promptText).trim();
+    if (!trimmed) {
+      return null;
+    }
+    for (var i = 0; i < state.presets.length; i++) {
+      var p = state.presets[i];
+      if (!p) {
+        continue;
+      }
+      var huPrompt = String(p.systemPrompt || '').trim();
+      var enPrompt = String(p.systemPromptEn || '').trim();
+      if ((huPrompt && huPrompt === trimmed) || (enPrompt && enPrompt === trimmed)) {
+        return p.id;
+      }
+    }
+    return null;
+  }
+
+  function syncPresetSelectWithPrompt() {
+    if (!el.settingPreset) {
+      return;
+    }
+    var currentPrompt = el.settingPrompt ? el.settingPrompt.value : '';
+    var matchedId = findMatchingPresetId(currentPrompt);
+    el.settingPreset.value = matchedId || CUSTOM_PRESET_ID;
+  }
+
+  function hidePresetConfirm() {
+    state.pendingPresetId = null;
+    if (el.presetConfirm) {
+      el.presetConfirm.hidden = true;
+    }
+  }
+
+  function showPresetConfirm(presetId) {
+    state.pendingPresetId = presetId;
+    if (el.presetConfirm) {
+      el.presetConfirm.hidden = false;
+    }
+  }
+
+  function applyPresetById(presetId) {
+    var preset = findPresetById(presetId);
+    if (!preset) {
+      return;
+    }
+    if (el.settingPrompt) {
+      el.settingPrompt.value = getPresetPrompt(preset, getCurrentLang());
+    }
+    if (el.settingPreset) {
+      el.settingPreset.value = presetId;
+    }
+    hidePresetConfirm();
+  }
+
   function renderPresetOptions() {
     if (!el.settingPreset) {
       return;
     }
-    var options = ['<option value="">Egyéni / sablon választása...</option>'];
+    var options = [
+      '<option value="' +
+        CUSTOM_PRESET_ID +
+        '">' +
+        escapeHtml(tr('ai.settingsPresetCustom', null, 'Egyedi')) +
+        '</option>'
+    ];
     for (var i = 0; i < state.presets.length; i++) {
       var p = state.presets[i];
       options.push(
         '<option value="' +
           escapeHtml(p.id) +
           '">' +
-          escapeHtml(p.label || p.name || p.id) +
+          escapeHtml(getPresetDisplayName(p)) +
           '</option>'
       );
     }
     el.settingPreset.innerHTML = options.join('');
-    if (state.settings && state.settings.presetId) {
-      el.settingPreset.value = state.settings.presetId;
-    }
+    syncPresetSelectWithPrompt();
   }
 
-  function renderModelSelectOptions(models, selectedModel) {
-    if (!el.modelSelect) {
+  function renderModelSelectOptions(models, selectedModel, selectEl) {
+    var target = selectEl || el.modelSelect;
+    if (!target) {
       return;
     }
     var list = Array.isArray(models) ? models : [];
-    var options = ['<option value="">Válassz a lekérdezett modellek közül...</option>'];
+    var options = [
+      '<option value="">' +
+        escapeHtml(tr('ai.settingsModelSelectPlaceholder', null, 'Válassz a lekérdezett modellek közül...')) +
+        '</option>'
+    ];
     var hasSelected = false;
 
     for (var i = 0; i < list.length; i++) {
@@ -1210,13 +1405,14 @@
           escapeHtml(selectedModel) +
           '">' +
           escapeHtml(selectedModel) +
-          ' (jelenlegi)</option>'
+          escapeHtml(tr('ai.settingsModelCurrentSuffix', null, ' (jelenlegi)')) +
+          '</option>'
       );
     }
 
-    el.modelSelect.innerHTML = options.join('');
+    target.innerHTML = options.join('');
     if (selectedModel) {
-      el.modelSelect.value = selectedModel;
+      target.value = selectedModel;
     }
   }
 
@@ -1226,14 +1422,17 @@
     }
     if (state.clearApiKeyPending) {
       el.keyStatus.hidden = false;
-      el.keyStatusText.textContent = 'Az API kulcs mentéskor törlésre kerül.';
+      el.keyStatusText.textContent = tr('ai.settingsKeyWillClear', null, 'Az API kulcs mentéskor törlésre kerül.');
       el.btnClearKey.hidden = true;
       return;
     }
     if (state.settings && state.settings.hasApiKey) {
       el.keyStatus.hidden = false;
-      el.keyStatusText.textContent =
-        'Mentve: ' + (state.settings.apiKeyMasked || '********');
+      el.keyStatusText.textContent = tr(
+        'ai.settingsKeySaved',
+        { masked: state.settings.apiKeyMasked || '********' },
+        'Mentve: ' + (state.settings.apiKeyMasked || '********')
+      );
       el.btnClearKey.hidden = false;
     } else {
       el.keyStatus.hidden = true;
@@ -1242,9 +1441,46 @@
     }
   }
 
+  function updateFallbackKeyStatusUi() {
+    if (!el.fallbackKeyStatus || !el.fallbackKeyStatusText || !el.btnClearFallbackKey) {
+      return;
+    }
+    if (state.clearFallbackApiKeyPending) {
+      el.fallbackKeyStatus.hidden = false;
+      el.fallbackKeyStatusText.textContent = tr('ai.settingsKeyWillClear', null, 'Az API kulcs mentéskor törlésre kerül.');
+      el.btnClearFallbackKey.hidden = true;
+      return;
+    }
+    if (state.settings && state.settings.hasFallbackApiKey) {
+      el.fallbackKeyStatus.hidden = false;
+      el.fallbackKeyStatusText.textContent = tr(
+        'ai.settingsKeySaved',
+        { masked: state.settings.fallbackApiKeyMasked || '********' },
+        'Mentve: ' + (state.settings.fallbackApiKeyMasked || '********')
+      );
+      el.btnClearFallbackKey.hidden = false;
+    } else {
+      el.fallbackKeyStatus.hidden = true;
+      el.fallbackKeyStatusText.textContent = '';
+      el.btnClearFallbackKey.hidden = true;
+    }
+  }
+
+  function syncFallbackVisibility() {
+    if (!el.fallbackFields || !el.settingFallbackEnabled) {
+      return;
+    }
+    el.fallbackFields.hidden = !el.settingFallbackEnabled.checked;
+  }
+
   function populateSettingsForm() {
     var s = state.settings || {};
     state.clearApiKeyPending = false;
+    state.clearFallbackApiKeyPending = false;
+
+    if (el.settingProvider) {
+      el.settingProvider.value = s.provider === 'gemini' ? 'gemini' : 'openai';
+    }
     if (el.settingBaseUrl) {
       el.settingBaseUrl.value = s.baseUrl || '';
     }
@@ -1252,20 +1488,45 @@
       el.settingApiKey.value = '';
     }
     updateKeyStatusUi();
-    renderModelSelectOptions(state.models, s.model || '');
+    renderModelSelectOptions(state.models, s.model || '', el.modelSelect);
     if (el.settingModel) {
       el.settingModel.value = s.model || '';
     }
-    if (el.settingName) {
-      el.settingName.value = s.assistantName || 'Bevásárló Asszisztens';
+
+    if (el.settingFallbackEnabled) {
+      el.settingFallbackEnabled.checked = Boolean(s.fallbackEnabled);
     }
-    renderPresetOptions();
+    if (el.settingFallbackProvider) {
+      el.settingFallbackProvider.value = s.fallbackProvider === 'gemini' ? 'gemini' : 'openai';
+    }
+    if (el.settingFallbackBaseUrl) {
+      el.settingFallbackBaseUrl.value = s.fallbackBaseUrl || '';
+    }
+    if (el.settingFallbackApiKey) {
+      el.settingFallbackApiKey.value = '';
+    }
+    updateFallbackKeyStatusUi();
+    renderModelSelectOptions(state.fallbackModels, s.fallbackModel || '', el.fallbackModelSelect);
+    if (el.settingFallbackModel) {
+      el.settingFallbackModel.value = s.fallbackModel || '';
+    }
+    syncFallbackVisibility();
+
+    if (el.settingName) {
+      el.settingName.value = s.assistantName || getDefaultAssistantName();
+    }
     if (el.settingPrompt) {
       el.settingPrompt.value = s.systemPrompt || '';
     }
+    hidePresetConfirm();
+    renderPresetOptions();
     if (el.modelsFeedback) {
       el.modelsFeedback.textContent = '';
       el.modelsFeedback.classList.remove('is-error');
+    }
+    if (el.fallbackModelsFeedback) {
+      el.fallbackModelsFeedback.textContent = '';
+      el.fallbackModelsFeedback.classList.remove('is-error');
     }
   }
 
@@ -1288,21 +1549,37 @@
     } catch (err) {
       if (!silent && state.view === 'settings') {
         showSettingsFeedback(
-          (err && err.message) || 'Nem sikerült betölteni az AI beállításokat.',
+          (err && err.message) || tr('ai.settingsLoadError', null, 'Nem sikerült betölteni az AI beállításokat.'),
           true
         );
       }
     }
   }
 
-  async function fetchModels() {
-    if (!el.btnFetchModels) {
+  async function fetchModels(target) {
+    var isFallback = target === 'fallback';
+    var btn = isFallback ? el.btnFetchFallbackModels : el.btnFetchModels;
+    var urlInput = isFallback ? el.settingFallbackBaseUrl : el.settingBaseUrl;
+    var keyInput = isFallback ? el.settingFallbackApiKey : el.settingApiKey;
+    var providerSelect = isFallback ? el.settingFallbackProvider : el.settingProvider;
+    var modelSelect = isFallback ? el.fallbackModelSelect : el.modelSelect;
+    var modelInput = isFallback ? el.settingFallbackModel : el.settingModel;
+    var feedbackEl = isFallback ? el.fallbackModelsFeedback : el.modelsFeedback;
+
+    if (!btn) {
       return;
     }
-    var baseUrl = el.settingBaseUrl ? el.settingBaseUrl.value.trim() : '';
-    var apiKey = el.settingApiKey ? el.settingApiKey.value.trim() : '';
 
-    var payload = {};
+    var baseUrl = urlInput ? urlInput.value.trim() : '';
+    var apiKey = keyInput ? keyInput.value.trim() : '';
+    var provider = providerSelect ? providerSelect.value : 'openai';
+
+    var payload = {
+      provider: provider
+    };
+    if (isFallback) {
+      payload.target = 'fallback';
+    }
     if (baseUrl) {
       payload.baseUrl = baseUrl;
     }
@@ -1310,12 +1587,11 @@
       payload.apiKey = apiKey;
     }
 
-    el.btnFetchModels.disabled = true;
-    var originalLabel = el.btnFetchModels.textContent;
-    el.btnFetchModels.textContent = 'Lekérdezés...';
-    if (el.modelsFeedback) {
-      el.modelsFeedback.textContent = '';
-      el.modelsFeedback.classList.remove('is-error');
+    btn.disabled = true;
+    btn.textContent = tr('ai.settingsFetchingModels', null, 'Lekérdezés...');
+    if (feedbackEl) {
+      feedbackEl.textContent = '';
+      feedbackEl.classList.remove('is-error');
     }
 
     try {
@@ -1324,39 +1600,48 @@
         body: payload
       });
 
-      state.models = Array.isArray(res.models) ? res.models : [];
-      if (res.resolvedBaseUrl && el.settingBaseUrl && res.resolvedBaseUrl !== baseUrl) {
-        el.settingBaseUrl.value = res.resolvedBaseUrl;
+      var fetched = Array.isArray(res.models) ? res.models : [];
+      if (isFallback) {
+        state.fallbackModels = fetched;
+      } else {
+        state.models = fetched;
+      }
+      if (res.resolvedBaseUrl && urlInput && res.resolvedBaseUrl !== baseUrl) {
+        urlInput.value = res.resolvedBaseUrl;
       }
 
-      var currentModel = el.settingModel ? el.settingModel.value.trim() : '';
-      renderModelSelectOptions(state.models, currentModel);
+      var currentModel = modelInput ? modelInput.value.trim() : '';
+      renderModelSelectOptions(fetched, currentModel, modelSelect);
 
-      if (!currentModel && state.models.length > 0) {
-        var firstId = typeof state.models[0] === 'string' ? state.models[0] : state.models[0].id;
+      if (!currentModel && fetched.length > 0) {
+        var firstId = typeof fetched[0] === 'string' ? fetched[0] : fetched[0].id;
         if (firstId) {
-          if (el.modelSelect) {
-            el.modelSelect.value = firstId;
+          if (modelSelect) {
+            modelSelect.value = firstId;
           }
-          if (el.settingModel) {
-            el.settingModel.value = firstId;
+          if (modelInput) {
+            modelInput.value = firstId;
           }
         }
       }
 
-      if (el.modelsFeedback) {
-        el.modelsFeedback.textContent = state.models.length + ' modell található.';
-        el.modelsFeedback.classList.remove('is-error');
+      if (feedbackEl) {
+        feedbackEl.textContent = tr(
+          'ai.settingsModelsFound',
+          { count: fetched.length },
+          fetched.length + ' modell található.'
+        );
+        feedbackEl.classList.remove('is-error');
       }
     } catch (err) {
-      if (el.modelsFeedback) {
-        el.modelsFeedback.textContent =
-          (err && err.message) || 'Nem sikerült lekérdezni a modelleket.';
-        el.modelsFeedback.classList.add('is-error');
+      if (feedbackEl) {
+        feedbackEl.textContent =
+          (err && err.message) || tr('ai.settingsModelsError', null, 'Nem sikerült lekérdezni a modelleket.');
+        feedbackEl.classList.add('is-error');
       }
     } finally {
-      el.btnFetchModels.disabled = false;
-      el.btnFetchModels.textContent = originalLabel;
+      btn.disabled = false;
+      btn.textContent = tr('ai.settingsFetchModels', null, 'Modellek lekérdezése');
     }
   }
 
@@ -1365,13 +1650,24 @@
     hideSettingsFeedback();
 
     var payload = {
+      provider: el.settingProvider ? el.settingProvider.value : 'openai',
       baseUrl: el.settingBaseUrl ? el.settingBaseUrl.value.trim() : '',
       model:
         (el.settingModel && el.settingModel.value.trim()) ||
         (el.modelSelect && el.modelSelect.value.trim()) ||
         '',
+      fallbackEnabled: Boolean(el.settingFallbackEnabled && el.settingFallbackEnabled.checked),
+      fallbackProvider: el.settingFallbackProvider ? el.settingFallbackProvider.value : 'openai',
+      fallbackBaseUrl: el.settingFallbackBaseUrl ? el.settingFallbackBaseUrl.value.trim() : '',
+      fallbackModel:
+        (el.settingFallbackModel && el.settingFallbackModel.value.trim()) ||
+        (el.fallbackModelSelect && el.fallbackModelSelect.value.trim()) ||
+        '',
       assistantName: el.settingName ? el.settingName.value.trim() : '',
-      presetId: el.settingPreset ? el.settingPreset.value : '',
+      presetId:
+        el.settingPreset && el.settingPreset.value !== CUSTOM_PRESET_ID
+          ? el.settingPreset.value
+          : '',
       systemPrompt: el.settingPrompt ? el.settingPrompt.value : ''
     };
 
@@ -1380,6 +1676,13 @@
       payload.apiKey = newApiKey;
     } else if (state.clearApiKeyPending) {
       payload.clearApiKey = true;
+    }
+
+    var newFallbackApiKey = el.settingFallbackApiKey ? el.settingFallbackApiKey.value.trim() : '';
+    if (newFallbackApiKey) {
+      payload.fallbackApiKey = newFallbackApiKey;
+    } else if (state.clearFallbackApiKeyPending) {
+      payload.clearFallbackApiKey = true;
     }
 
     if (el.btnSaveSettings) {
@@ -1394,6 +1697,7 @@
 
       state.settingsLoaded = true;
       state.clearApiKeyPending = false;
+      state.clearFallbackApiKeyPending = false;
       if (res.settings) {
         state.settings = Object.assign({}, state.settings, res.settings);
       }
@@ -1403,16 +1707,20 @@
       if (el.settingApiKey) {
         el.settingApiKey.value = '';
       }
+      if (el.settingFallbackApiKey) {
+        el.settingFallbackApiKey.value = '';
+      }
       updateKeyStatusUi();
+      updateFallbackKeyStatusUi();
       updateHeaderAndStatus();
       renderPresetOptions();
-      showSettingsFeedback('Beállítások elmentve.', false);
+      showSettingsFeedback(tr('ai.settingsSaved', null, 'Beállítások elmentve.'), false);
       if (state.messages.length === 0) {
         renderMessages();
       }
     } catch (err) {
       showSettingsFeedback(
-        (err && err.message) || 'Nem sikerült elmenteni a beállításokat.',
+        (err && err.message) || tr('ai.settingsSaveError', null, 'Nem sikerült elmenteni a beállításokat.'),
         true
       );
     } finally {
@@ -1431,8 +1739,9 @@
       return;
     }
     el.input.style.height = 'auto';
-    var nextHeight = Math.min(Math.max(el.input.scrollHeight, 40), 120);
+    var nextHeight = Math.min(Math.max(el.input.scrollHeight, 44), 120);
     el.input.style.height = nextHeight + 'px';
+    el.input.style.overflowY = el.input.scrollHeight > 120 ? 'auto' : 'hidden';
   }
 
   function bindEvents() {
@@ -1497,8 +1806,8 @@
 
     if (el.btnMic) {
       el.btnMic.title = getSpeechRecognitionCtor()
-        ? 'Diktálás (magyar)'
-        : 'A böngésző nem támogatja a hangalapú diktálást';
+        ? tr('ai.micTitle', null, 'Diktálás (magyar)')
+        : tr('ai.micUnsupported', null, 'A böngésző nem támogatja a hangalapú diktálást');
       el.btnMic.addEventListener('click', toggleRecording);
     }
 
@@ -1518,6 +1827,14 @@
       });
     }
 
+    if (el.settingProvider) {
+      el.settingProvider.addEventListener('change', function () {
+        if (el.settingProvider.value === 'gemini' && el.settingBaseUrl) {
+          el.settingBaseUrl.value = GEMINI_BASE_URL;
+        }
+      });
+    }
+
     if (el.btnClearKey) {
       el.btnClearKey.addEventListener('click', function () {
         state.clearApiKeyPending = true;
@@ -1529,7 +1846,9 @@
     }
 
     if (el.btnFetchModels) {
-      el.btnFetchModels.addEventListener('click', fetchModels);
+      el.btnFetchModels.addEventListener('click', function () {
+        fetchModels('primary');
+      });
     }
 
     if (el.modelSelect) {
@@ -1540,20 +1859,82 @@
       });
     }
 
+    if (el.settingFallbackEnabled) {
+      el.settingFallbackEnabled.addEventListener('change', syncFallbackVisibility);
+    }
+
+    if (el.settingFallbackProvider) {
+      el.settingFallbackProvider.addEventListener('change', function () {
+        if (el.settingFallbackProvider.value === 'gemini' && el.settingFallbackBaseUrl) {
+          el.settingFallbackBaseUrl.value = GEMINI_BASE_URL;
+        }
+      });
+    }
+
+    if (el.btnClearFallbackKey) {
+      el.btnClearFallbackKey.addEventListener('click', function () {
+        state.clearFallbackApiKeyPending = true;
+        if (el.settingFallbackApiKey) {
+          el.settingFallbackApiKey.value = '';
+        }
+        updateFallbackKeyStatusUi();
+      });
+    }
+
+    if (el.btnFetchFallbackModels) {
+      el.btnFetchFallbackModels.addEventListener('click', function () {
+        fetchModels('fallback');
+      });
+    }
+
+    if (el.fallbackModelSelect) {
+      el.fallbackModelSelect.addEventListener('change', function () {
+        if (el.fallbackModelSelect.value && el.settingFallbackModel) {
+          el.settingFallbackModel.value = el.fallbackModelSelect.value;
+        }
+      });
+    }
+
     if (el.settingPreset) {
       el.settingPreset.addEventListener('change', function () {
         var selectedId = el.settingPreset.value;
-        if (!selectedId) {
+        if (!selectedId || selectedId === CUSTOM_PRESET_ID) {
+          hidePresetConfirm();
           return;
         }
-        for (var i = 0; i < state.presets.length; i++) {
-          if (state.presets[i].id === selectedId) {
-            if (el.settingPrompt) {
-              el.settingPrompt.value = state.presets[i].systemPrompt || '';
-            }
-            break;
-          }
+        var currentPrompt = el.settingPrompt ? el.settingPrompt.value.trim() : '';
+        var hasCustomPrompt = currentPrompt !== '' && !findMatchingPresetId(currentPrompt);
+        if (hasCustomPrompt) {
+          showPresetConfirm(selectedId);
+          return;
         }
+        applyPresetById(selectedId);
+      });
+    }
+
+    if (el.btnPresetConfirm) {
+      el.btnPresetConfirm.addEventListener('click', function () {
+        if (state.pendingPresetId) {
+          applyPresetById(state.pendingPresetId);
+        } else {
+          hidePresetConfirm();
+        }
+      });
+    }
+
+    if (el.btnPresetCancel) {
+      el.btnPresetCancel.addEventListener('click', function () {
+        hidePresetConfirm();
+        if (el.settingPreset) {
+          el.settingPreset.value = CUSTOM_PRESET_ID;
+        }
+      });
+    }
+
+    if (el.settingPrompt) {
+      el.settingPrompt.addEventListener('input', function () {
+        hidePresetConfirm();
+        syncPresetSelectWithPrompt();
       });
     }
 
@@ -1578,6 +1959,53 @@
     updateHeaderAndStatus();
     renderMessages();
     loadSettings(true);
+
+    if (I18N && typeof I18N.onChange === 'function') {
+      I18N.onChange(function (info) {
+        var newLang = (info && info.lang) || getCurrentLang();
+        if (el.settingPrompt) {
+          var currentPromptVal = el.settingPrompt.value;
+          var matchedId = findMatchingPresetId(currentPromptVal);
+          if (matchedId) {
+            var matchedPreset = findPresetById(matchedId);
+            if (matchedPreset) {
+              el.settingPrompt.value = getPresetPrompt(matchedPreset, newLang);
+            }
+          }
+        }
+        if (state.settings && typeof state.settings.systemPrompt === 'string') {
+          var savedMatchedId = findMatchingPresetId(state.settings.systemPrompt);
+          if (savedMatchedId) {
+            var savedMatchedPreset = findPresetById(savedMatchedId);
+            if (savedMatchedPreset) {
+              state.settings.systemPrompt = getPresetPrompt(savedMatchedPreset, newLang);
+            }
+          }
+        }
+        updateHeaderAndStatus();
+        if (el.btnMic && !state.isRecording) {
+          el.btnMic.title = getSpeechRecognitionCtor()
+            ? tr('ai.micTitle', null, 'Diktálás (magyar)')
+            : tr('ai.micUnsupported', null, 'A böngésző nem támogatja a hangalapú diktálást');
+        }
+        renderPresetOptions();
+        renderModelSelectOptions(
+          state.models,
+          (el.settingModel && el.settingModel.value.trim()) || (state.settings && state.settings.model) || '',
+          el.modelSelect
+        );
+        renderModelSelectOptions(
+          state.fallbackModels,
+          (el.settingFallbackModel && el.settingFallbackModel.value.trim()) ||
+            (state.settings && state.settings.fallbackModel) ||
+            '',
+          el.fallbackModelSelect
+        );
+        updateKeyStatusUi();
+        updateFallbackKeyStatusUi();
+        renderMessages();
+      });
+    }
   }
 
   if (document.readyState === 'loading') {

@@ -38,12 +38,16 @@
 
   var DEFAULT_UNITS = Object.freeze([
     'db',
+    'csomag',
     'kg',
+    'dkg',
     'g',
     'l',
     'dl',
-    'csomag',
+    'ml',
+    'pohár',
     'üveg',
+    'flakon',
     'doboz',
     'pár'
   ]);
@@ -308,7 +312,6 @@
       defaultCategory: entry.defaultCategory,
       defaultUnit: entry.defaultUnit,
       defaultStoreId: entry.defaultStoreId,
-      lastPrice: entry.lastPrice,
       useCount: entry.useCount,
       lastUsedAt: entry.lastUsedAt,
       createdAt: entry.createdAt,
@@ -441,13 +444,6 @@
       return null;
     }
     var trimmedName = raw.name.trim();
-    var price = 0;
-    if (raw.lastPrice !== undefined && raw.lastPrice !== null && raw.lastPrice !== '') {
-      var parsedPrice = parseLocaleNumber(raw.lastPrice);
-      if (parsedPrice !== null && Number.isFinite(parsedPrice) && parsedPrice >= 0) {
-        price = parsedPrice;
-      }
-    }
     var useCount = 0;
     if (typeof raw.useCount === 'number' && Number.isFinite(raw.useCount) && raw.useCount >= 0) {
       useCount = Math.floor(raw.useCount);
@@ -466,7 +462,6 @@
       defaultCategory: normalizeCategory(raw.defaultCategory),
       defaultUnit: normalizeUnit(raw.defaultUnit),
       defaultStoreId: storeId,
-      lastPrice: price,
       useCount: useCount,
       lastUsedAt: lastUsedAt,
       createdAt: createdAt,
@@ -665,7 +660,6 @@
         defaultStoreId: typeof itemData.storeId === 'string' && itemData.storeId.trim()
           ? itemData.storeId.trim()
           : ANY_STORE_ID,
-        lastPrice: itemData.estimatedPrice,
         useCount: (existing.useCount || 0) + 1,
         lastUsedAt: latestUsed,
         createdAt: existing.createdAt,
@@ -684,7 +678,6 @@
       defaultStoreId: typeof itemData.storeId === 'string' && itemData.storeId.trim()
         ? itemData.storeId.trim()
         : ANY_STORE_ID,
-      lastPrice: itemData.estimatedPrice,
       useCount: 1,
       lastUsedAt: usedAt,
       createdAt: ts,
@@ -2318,15 +2311,6 @@
       }
     }
 
-    var price = 0;
-    if (input.lastPrice !== undefined && input.lastPrice !== null && String(input.lastPrice).trim() !== '') {
-      var parsedPrice = parseLocaleNumber(input.lastPrice);
-      if (parsedPrice === null || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
-        return { ok: false, error: 'Az árnak 0 vagy annál nagyobb érvényes számnak kell lennie.' };
-      }
-      price = parsedPrice;
-    }
-
     var stores = readStoresRaw();
     var ts = nowIso();
     var entry = {
@@ -2336,7 +2320,6 @@
       defaultCategory: normalizeCategory(input.defaultCategory),
       defaultUnit: normalizeUnit(input.defaultUnit),
       defaultStoreId: resolveValidStoreId(input.defaultStoreId, stores),
-      lastPrice: price,
       useCount: 0,
       lastUsedAt: ts,
       createdAt: ts,
@@ -2394,20 +2377,6 @@
       }
     }
 
-    var nextPrice = existing.lastPrice;
-    if (hasOwn(patch, 'lastPrice')) {
-      var rawPrice = patch.lastPrice;
-      if (rawPrice === undefined || rawPrice === null || (typeof rawPrice === 'string' && rawPrice.trim() === '')) {
-        nextPrice = 0;
-      } else {
-        var parsedPrice = parseLocaleNumber(rawPrice);
-        if (parsedPrice === null || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
-          return { ok: false, error: 'Az árnak 0 vagy annál nagyobb érvényes számnak kell lennie.' };
-        }
-        nextPrice = parsedPrice;
-      }
-    }
-
     var stores = readStoresRaw();
     var updated = {
       id: existing.id,
@@ -2416,7 +2385,6 @@
       defaultCategory: hasOwn(patch, 'defaultCategory') ? normalizeCategory(patch.defaultCategory) : existing.defaultCategory,
       defaultUnit: hasOwn(patch, 'defaultUnit') ? normalizeUnit(patch.defaultUnit) : existing.defaultUnit,
       defaultStoreId: hasOwn(patch, 'defaultStoreId') ? resolveValidStoreId(patch.defaultStoreId, stores) : existing.defaultStoreId,
-      lastPrice: nextPrice,
       useCount: existing.useCount,
       lastUsedAt: existing.lastUsedAt,
       createdAt: existing.createdAt,
@@ -2474,6 +2442,21 @@
     };
   }
 
+  function clearCatalog() {
+    ensureMigrated();
+    var catalog = readCatalogRaw();
+    var removedCount = catalog.length;
+    var saveRes = writeCatalogRaw([]);
+    if (!saveRes.ok) {
+      return { ok: false, error: saveRes.error || 'Nem sikerült üríteni a tételtörzset.' };
+    }
+    scheduleServerSync();
+    return {
+      ok: true,
+      removedCount: removedCount
+    };
+  }
+
   function mergeCatalogEntries(sourceId, targetId, chosenName) {
     ensureMigrated();
     if (typeof sourceId !== 'string' || !sourceId.trim() || typeof targetId !== 'string' || !targetId.trim()) {
@@ -2522,7 +2505,6 @@
       defaultCategory: target.defaultCategory,
       defaultUnit: target.defaultUnit,
       defaultStoreId: target.defaultStoreId,
-      lastPrice: target.lastPrice,
       useCount: (source.useCount || 0) + (target.useCount || 0),
       lastUsedAt: latestUsedAt,
       createdAt: target.createdAt,
@@ -2569,6 +2551,10 @@
       num = 0;
     }
 
+    if (global.BevasarlolistaI18N && typeof global.BevasarlolistaI18N.formatPrice === 'function') {
+      return global.BevasarlolistaI18N.formatPrice(num);
+    }
+
     if (typeof global.Intl !== 'undefined' && typeof global.Intl.NumberFormat === 'function') {
       try {
         var formatted = new global.Intl.NumberFormat('hu-HU', {
@@ -2587,6 +2573,10 @@
     var num = parseLocaleNumber(value);
     if (num === null || !Number.isFinite(num)) {
       num = 0;
+    }
+
+    if (global.BevasarlolistaI18N && typeof global.BevasarlolistaI18N.formatQuantity === 'function') {
+      return global.BevasarlolistaI18N.formatQuantity(num);
     }
 
     if (typeof global.Intl !== 'undefined' && typeof global.Intl.NumberFormat === 'function') {
@@ -2613,6 +2603,9 @@
     var ms = Date.parse(isoString);
     if (Number.isNaN(ms)) {
       return '';
+    }
+    if (global.BevasarlolistaI18N && typeof global.BevasarlolistaI18N.formatDate === 'function') {
+      return global.BevasarlolistaI18N.formatDate(isoString);
     }
     var d = new Date(ms);
     return (
@@ -3105,6 +3098,7 @@
     createCatalogEntry: createCatalogEntry,
     updateCatalogEntry: updateCatalogEntry,
     deleteCatalogEntry: deleteCatalogEntry,
+    clearCatalog: clearCatalog,
     mergeCatalogEntries: mergeCatalogEntries,
 
     // Segédfüggvények

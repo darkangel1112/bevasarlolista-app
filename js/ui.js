@@ -2,6 +2,69 @@
   'use strict';
 
   const Data = window.BevasarlolistaData;
+  const I18N = window.BevasarlolistaI18N;
+
+  function tr(key, params, fallback) {
+    if (I18N && typeof I18N.t === 'function') {
+      return I18N.t(key, params);
+    }
+    return fallback !== undefined ? fallback : key;
+  }
+
+  function getCategoryDisplayLabel(catOrId, fallbackLabel) {
+    const id = typeof catOrId === 'string' ? catOrId : catOrId && catOrId.id;
+    const fallback =
+      fallbackLabel !== undefined
+        ? fallbackLabel
+        : typeof catOrId === 'object' && catOrId
+          ? catOrId.label
+          : id;
+    if (I18N && typeof I18N.getCategoryLabel === 'function') {
+      return I18N.getCategoryLabel(id, fallback);
+    }
+    return fallback || id || '';
+  }
+
+  function getCurrentCurrency() {
+    if (I18N && typeof I18N.getCurrency === 'function') {
+      return I18N.getCurrency();
+    }
+    return 'HUF';
+  }
+
+  function getCurrentLang() {
+    if (I18N && typeof I18N.getLang === 'function') {
+      return I18N.getLang();
+    }
+    return 'hu';
+  }
+
+  function updateItemPriceLabel() {
+    if (!els.itemPriceLabel) return;
+    const currency = getCurrentCurrency();
+    const displayCurrency = getCurrentLang() === 'hu' && currency === 'HUF' ? 'Ft' : currency;
+    els.itemPriceLabel.textContent = tr(
+      'itemModal.priceLabel',
+      { currency: displayCurrency },
+      `Tétel becsült ára összesen (${displayCurrency})`
+    );
+  }
+
+  function syncLocaleControls() {
+    const lang = getCurrentLang();
+    const currency = getCurrentCurrency();
+    if (els.langButtons) {
+      els.langButtons.forEach((btn) => {
+        const active = btn.dataset.langChoice === lang;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+    if (els.currencySelect && els.currencySelect.value !== currency) {
+      els.currencySelect.value = currency;
+    }
+    updateItemPriceLabel();
+  }
 
   const STORE_SWATCHES = [
     '#38bdf8',
@@ -16,12 +79,12 @@
     '#94a3b8'
   ];
 
-  const UNDO_TIMEOUT_MS = 9000;
+  const UNDO_TIMEOUT_MS = 10000;
 
   const state = {
     view: 'overview', // 'overview' | 'list' | 'maintenance'
     overviewFilter: 'active', // 'active' | 'archived'
-    maintTab: 'lists', // 'lists' | 'stores' | 'catalog'
+    maintTab: 'lists', // 'lists' | 'stores' | 'catalog' | 'mcp'
     activeListId: null,
     items: [],
     status: 'all',
@@ -48,6 +111,8 @@
     brandSubtitle: document.getElementById('brand-subtitle'),
     syncStatusBadge: document.getElementById('sync-status-badge'),
     syncStatusText: document.getElementById('sync-status-text'),
+    langButtons: document.querySelectorAll('[data-lang-choice]'),
+    currencySelect: document.getElementById('currency-select'),
     navOverview: document.getElementById('nav-overview'),
     navMaintenance: document.getElementById('nav-maintenance'),
     navListsCount: document.getElementById('nav-lists-count'),
@@ -117,10 +182,12 @@
     maintPanelLists: document.getElementById('maint-panel-lists'),
     maintPanelStores: document.getElementById('maint-panel-stores'),
     maintPanelCatalog: document.getElementById('maint-panel-catalog'),
+    maintPanelMcp: document.getElementById('maint-panel-mcp'),
     btnMaintNewList: document.getElementById('btn-maint-new-list'),
     btnMaintNewStore: document.getElementById('btn-maint-new-store'),
     btnMaintNewCatalog: document.getElementById('btn-maint-new-catalog'),
     btnMaintMergeCatalog: document.getElementById('btn-maint-merge-catalog'),
+    btnClearCatalog: document.getElementById('btn-clear-catalog'),
     catalogSearchInput: document.getElementById('catalog-search-input'),
     maintListsContainer: document.getElementById('maint-lists-container'),
     maintStoresContainer: document.getElementById('maint-stores-container'),
@@ -139,6 +206,7 @@
     inputUnit: document.getElementById('item-unit'),
     inputCategory: document.getElementById('item-category'),
     inputStore: document.getElementById('item-store'),
+    itemPriceLabel: document.getElementById('item-price-label'),
     inputPrice: document.getElementById('item-price'),
     formError: document.getElementById('form-error'),
     btnSaveItem: document.getElementById('btn-save-item'),
@@ -177,7 +245,6 @@
     catalogCategoryInput: document.getElementById('catalog-category'),
     catalogUnitInput: document.getElementById('catalog-unit'),
     catalogStoreInput: document.getElementById('catalog-store'),
-    catalogPriceInput: document.getElementById('catalog-price'),
     catalogFormError: document.getElementById('catalog-form-error'),
     btnCloseCatalogModal: document.getElementById('btn-close-catalog-modal'),
     btnCancelCatalog: document.getElementById('btn-cancel-catalog'),
@@ -221,14 +288,17 @@
     }
     return {
       id,
-      name: id === ANY_STORE_ID ? 'Bárhol' : id,
-      label: id === ANY_STORE_ID ? 'Bárhol' : id,
+      name: id === ANY_STORE_ID ? tr('store.any', null, 'Bárhol') : id,
+      label: id === ANY_STORE_ID ? tr('store.any', null, 'Bárhol') : id,
       color: '#64748b',
       isAnyStore: id === ANY_STORE_ID
     };
   }
 
   function getStoreLabel(meta) {
+    if (I18N && typeof I18N.getStoreDisplayName === 'function') {
+      return I18N.getStoreDisplayName(meta);
+    }
     return meta ? meta.name || meta.label || 'Bárhol' : 'Bárhol';
   }
 
@@ -318,9 +388,9 @@
   }
 
   function openConfirmDialog({
-    title = 'Megerősítés',
+    title = tr('confirmModal.title', null, 'Megerősítés'),
     message = '',
-    confirmText = 'Törlés',
+    confirmText = tr('action.delete', null, 'Törlés'),
     danger = true,
     onConfirm
   }) {
@@ -339,12 +409,12 @@
   }
 
   function openPromptDialog({
-    title = 'Név megadása',
+    title = tr('confirmModal.nameTitle', null, 'Név megadása'),
     message = '',
-    label = 'Név',
+    label = tr('confirmModal.nameLabel', null, 'Név'),
     initialValue = '',
     placeholder = '',
-    confirmText = 'Mentés',
+    confirmText = tr('action.save', null, 'Mentés'),
     onSubmit
   }) {
     state.confirmMode = 'prompt';
@@ -375,10 +445,18 @@
 
     const categories = Array.isArray(Data.DEFAULT_CATEGORIES) ? Data.DEFAULT_CATEGORIES : [];
     const catOptions = categories
-      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`)
+      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(getCategoryDisplayLabel(c))}</option>`)
       .join('');
+    const prevItemCat = els.inputCategory.value;
+    const prevCatalogCat = els.catalogCategoryInput.value;
     els.inputCategory.innerHTML = catOptions;
     els.catalogCategoryInput.innerHTML = catOptions;
+    if (prevItemCat && els.inputCategory.querySelector(`option[value="${CSS.escape(prevItemCat)}"]`)) {
+      els.inputCategory.value = prevItemCat;
+    }
+    if (prevCatalogCat && els.catalogCategoryInput.querySelector(`option[value="${CSS.escape(prevCatalogCat)}"]`)) {
+      els.catalogCategoryInput.value = prevCatalogCat;
+    }
 
     populateStoreSelects();
   }
@@ -392,7 +470,7 @@
       })
       .join('');
 
-    const fallbackOption = `<option value="${escapeHtml(ANY_STORE_ID)}">Bárhol</option>`;
+    const fallbackOption = `<option value="${escapeHtml(ANY_STORE_ID)}">${escapeHtml(tr('store.any', null, 'Bárhol'))}</option>`;
     const prevItemStore = els.inputStore.value;
     const prevCatalogStore = els.catalogStoreInput.value;
 
@@ -424,7 +502,7 @@
         class="color-swatch${selected ? ' is-selected' : ''}"
         data-swatch-color="${color}"
         style="background: ${color};"
-        aria-label="Szín kiválasztása: ${color}"
+        aria-label="${escapeHtml(tr('storeModal.swatchAriaLabel', { color }, `Szín kiválasztása: ${color}`))}"
       ></button>`;
     }).join('');
   }
@@ -435,7 +513,7 @@
     if (view === 'list' && listId) {
       const list = Data.getListById(listId);
       if (!list) {
-        showFeedback('A kiválasztott lista nem található.', { isError: true });
+        showFeedback(tr('feedback.listNotFound', null, 'A kiválasztott lista nem található.'), { isError: true });
         state.view = 'overview';
         state.activeListId = null;
       } else {
@@ -477,11 +555,11 @@
       els.btnOpenNew.hidden = true;
       els.btnNewListTop.hidden = false;
       els.btnOpenMaintenanceTop.hidden = false;
-      els.topbarTitle.textContent = 'Bevásárlólisták';
+      els.topbarTitle.textContent = tr('topbar.listsTitle', null, 'Bevásárlólisták');
       els.topbarSubtitle.textContent =
         state.overviewFilter === 'archived'
-          ? 'Archivált listák áttekintése és visszaállítása'
-          : 'Válassz egy listát, vagy hozz létre újat';
+          ? tr('topbar.listsSubtitleArchived', null, 'Archivált listák áttekintése és visszaállítása')
+          : tr('topbar.listsSubtitleActive', null, 'Válassz egy listát, vagy hozz létre újat');
     } else if (state.view === 'list') {
       const list = Data.getListById(state.activeListId);
       els.btnBackToLists.hidden = false;
@@ -489,10 +567,10 @@
       els.btnOpenNew.hidden = false;
       els.btnNewListTop.hidden = true;
       els.btnOpenMaintenanceTop.hidden = false;
-      els.topbarTitle.textContent = list ? list.name : 'Bevásárlólista';
+      els.topbarTitle.textContent = list ? list.name : tr('app.title', null, 'Bevásárlólista');
       const viewLabel = getActiveViewLabel();
       els.topbarSubtitle.textContent = state.query.trim()
-        ? `${viewLabel} • keresés: „${state.query.trim()}”`
+        ? tr('topbar.searchSuffix', { view: viewLabel, query: state.query.trim() }, `${viewLabel} • keresés: „${state.query.trim()}”`)
         : viewLabel;
     } else {
       els.btnBackToLists.hidden = false;
@@ -500,8 +578,8 @@
       els.btnOpenNew.hidden = true;
       els.btnNewListTop.hidden = true;
       els.btnOpenMaintenanceTop.hidden = true;
-      els.topbarTitle.textContent = 'Karbantartás';
-      els.topbarSubtitle.textContent = 'Listák, üzletek és a tételtörzs kezelése';
+      els.topbarTitle.textContent = tr('topbar.maintenanceTitle', null, 'Karbantartás');
+      els.topbarSubtitle.textContent = tr('topbar.maintenanceSubtitle', null, 'Listák, üzletek és a tételtörzs kezelése');
     }
   }
 
@@ -534,44 +612,44 @@
           data-list-open="${escapeHtml(list.id)}"
           tabindex="0"
           role="button"
-          aria-label="${escapeHtml(list.name)} lista megnyitása"
+          aria-label="${escapeHtml(tr('overview.openAriaLabel', { name: list.name }, `${list.name} lista megnyitása`))}"
         >
           <div class="list-card-header">
             <h3 class="list-card-title">${escapeHtml(list.name)}</h3>
-            ${isArchived ? '<span class="archived-badge">Archivált</span>' : ''}
+            ${isArchived ? `<span class="archived-badge">${escapeHtml(tr('overview.archivedBadge', null, 'Archivált'))}</span>` : ''}
           </div>
 
           <div class="list-card-stats">
             <div class="list-card-stat">
-              <span>Összes</span>
+              <span>${escapeHtml(tr('overview.statTotal', null, 'Összes'))}</span>
               <strong>${totalCount}</strong>
             </div>
             <div class="list-card-stat">
-              <span>Hátralévő</span>
+              <span>${escapeHtml(tr('overview.statRemaining', null, 'Hátralévő'))}</span>
               <strong>${pendingCount}</strong>
             </div>
             <div class="list-card-stat">
-              <span>Megvásárolt</span>
+              <span>${escapeHtml(tr('overview.statPurchased', null, 'Megvásárolt'))}</span>
               <strong>${purchasedCount}</strong>
             </div>
           </div>
 
           <div class="list-card-total-row">
-            <span class="list-card-total-label">Becsült végösszeg</span>
+            <span class="list-card-total-label">${escapeHtml(tr('overview.estimatedTotal', null, 'Becsült végösszeg'))}</span>
             <span class="list-card-total-value">${escapeHtml(Data.formatPrice(pendingTotal))}</span>
           </div>
 
           <div class="list-card-dates">
-            <span>Létrehozva: ${escapeHtml(safeFormatDate(list.createdAt))}</span>
-            <span>Módosítva: ${escapeHtml(safeFormatDate(list.updatedAt || list.createdAt))}</span>
+            <span>${escapeHtml(tr('overview.createdAt', { date: safeFormatDate(list.createdAt) }, `Létrehozva: ${safeFormatDate(list.createdAt)}`))}</span>
+            <span>${escapeHtml(tr('overview.updatedAt', { date: safeFormatDate(list.updatedAt || list.createdAt) }, `Módosítva: ${safeFormatDate(list.updatedAt || list.createdAt)}`))}</span>
           </div>
 
           <div class="list-card-actions">
             <button type="button" class="card-btn" data-list-action="rename" data-id="${escapeHtml(list.id)}">
-              Átnevezés
+              ${escapeHtml(tr('action.rename', null, 'Átnevezés'))}
             </button>
             <button type="button" class="card-btn" data-list-action="duplicate" data-id="${escapeHtml(list.id)}">
-              Másolás
+              ${escapeHtml(tr('action.duplicate', null, 'Másolás'))}
             </button>
             <button
               type="button"
@@ -579,10 +657,10 @@
               data-list-action="${isArchived ? 'unarchive' : 'archive'}"
               data-id="${escapeHtml(list.id)}"
             >
-              ${isArchived ? 'Visszaállítás' : 'Archiválás'}
+              ${escapeHtml(isArchived ? tr('action.unarchive', null, 'Visszaállítás') : tr('action.archive', null, 'Archiválás'))}
             </button>
             <button type="button" class="card-btn card-btn--danger" data-list-action="delete" data-id="${escapeHtml(list.id)}">
-              Törlés
+              ${escapeHtml(tr('action.delete', null, 'Törlés'))}
             </button>
           </div>
         </article>
@@ -598,16 +676,33 @@
               <path d="M5 12h14" />
             </svg>
           </span>
-          <span class="list-card-new-title">+ Új lista</span>
-          <span class="list-card-new-desc">Hozz létre egy új bevásárlólistát</span>
+          <span class="list-card-new-title">${escapeHtml(tr('overview.newListCardTitle', null, '+ Új lista'))}</span>
+          <span class="list-card-new-desc">${escapeHtml(tr('overview.newListCardDesc', null, 'Hozz létre egy új bevásárlólistát'))}</span>
         </button>
       `);
-      els.overviewEmpty.hidden = true;
+      if (shownLists.length === 0) {
+        els.overviewEmpty.hidden = false;
+        els.overviewEmptyTitle.textContent = tr(
+          'overview.emptyActiveTitle',
+          null,
+          'Még nincs aktív bevásárlólistád'
+        );
+        els.overviewEmptyDesc.textContent = tr(
+          'overview.emptyActiveDesc',
+          null,
+          'Kattints az „+ Új lista” kártyára vagy a fejlécben lévő gombra az első listád létrehozásához.'
+        );
+      } else {
+        els.overviewEmpty.hidden = true;
+      }
     } else {
       els.overviewEmpty.hidden = shownLists.length > 0;
-      els.overviewEmptyTitle.textContent = 'Nincs archivált lista';
-      els.overviewEmptyDesc.textContent =
-        'Az archivált listák itt jelennek meg, és bármikor visszaállíthatók.';
+      els.overviewEmptyTitle.textContent = tr('overview.emptyArchivedTitle', null, 'Nincs archivált lista');
+      els.overviewEmptyDesc.textContent = tr(
+        'overview.emptyArchivedDesc',
+        null,
+        'Az archivált listák itt jelennek meg, és bármikor visszaállíthatók.'
+      );
     }
 
     els.listsGrid.innerHTML = cards.join('');
@@ -642,7 +737,7 @@
       `<button type="button" class="filter-btn${allActive ? ' is-active' : ''}" data-category="all" aria-pressed="${allActive}">
         <span class="filter-btn-label">
           <span class="cat-dot" style="background: #a78bfa;" aria-hidden="true"></span>
-          Összes kategória
+          ${escapeHtml(tr('filter.allCategories', null, 'Összes kategória'))}
         </span>
         <span class="filter-count">${items.length}</span>
       </button>`
@@ -655,7 +750,7 @@
         `<button type="button" class="filter-btn${isActive ? ' is-active' : ''}" data-category="${escapeHtml(cat.id)}" aria-pressed="${isActive}">
           <span class="filter-btn-label">
             <span class="cat-dot" style="background: ${escapeHtml(cat.color || '#64748b')};" aria-hidden="true"></span>
-            ${escapeHtml(cat.label)}
+            ${escapeHtml(getCategoryDisplayLabel(cat))}
           </span>
           <span class="filter-count">${count}</span>
         </button>`
@@ -673,7 +768,7 @@
       `<button type="button" class="filter-btn${allActive ? ' is-active' : ''}" data-store-filter="all" aria-pressed="${allActive}">
         <span class="filter-btn-label">
           <span class="store-dot" style="background: #22d3ee;" aria-hidden="true"></span>
-          Összes üzlet
+          ${escapeHtml(tr('filter.allStores', null, 'Összes üzlet'))}
         </span>
         <span class="filter-count">${items.length}</span>
       </button>`
@@ -719,35 +814,35 @@
 
     els.statPendingHint.textContent =
       summary.pendingCount === 0
-        ? 'Minden tétel a kosárban'
-        : `Összesen ${summary.totalCount} tételből`;
+        ? tr('list.statPendingHintAllDone', null, 'Minden tétel a kosárban')
+        : tr('list.statPendingHintOfTotal', { total: summary.totalCount }, `Összesen ${summary.totalCount} tételből`);
 
     els.statPurchasedHint.textContent =
       summary.purchasedCount === 0
-        ? 'Még nincs bepipált tétel'
-        : `${Data.formatPrice(summary.purchasedTotal)} értékben`;
+        ? tr('list.statPurchasedHintNone', null, 'Még nincs bepipált tétel')
+        : tr('list.statPurchasedHintValue', { total: Data.formatPrice(summary.purchasedTotal) }, `${Data.formatPrice(summary.purchasedTotal)} értékben`);
 
     els.statTotalHint.textContent =
       summary.purchasedCount > 0
-        ? `Teljes lista: ${grandFormatted}`
-        : 'Csak a megvásárolandó tételekre';
+        ? tr('list.statTotalHintGrand', { total: grandFormatted }, `Teljes lista: ${grandFormatted}`)
+        : tr('list.statTotalHintOnlyPending', null, 'Csak a megvásárolandó tételekre');
 
-    els.sidebarPendingCount.textContent = `${summary.pendingCount} tétel`;
-    els.sidebarPurchasedCount.textContent = `${summary.purchasedCount} tétel`;
+    els.sidebarPendingCount.textContent = tr('filter.itemCount', { count: summary.pendingCount }, `${summary.pendingCount} tétel`);
+    els.sidebarPurchasedCount.textContent = tr('filter.itemCount', { count: summary.purchasedCount }, `${summary.purchasedCount} tétel`);
     els.sidebarPendingTotal.textContent = pendingFormatted;
     els.btnClearPurchased.hidden = summary.purchasedCount === 0;
   }
 
   function getActiveViewLabel() {
     const statusMap = {
-      all: 'Összes tétel',
-      pending: 'Megvásárolandó tételek',
-      purchased: 'Megvásárolt tételek'
+      all: tr('list.viewAll', null, 'Összes tétel'),
+      pending: tr('list.viewPending', null, 'Megvásárolandó tételek'),
+      purchased: tr('list.viewPurchased', null, 'Megvásárolt tételek')
     };
-    const parts = [statusMap[state.status] || 'Tételek'];
+    const parts = [statusMap[state.status] || tr('list.headingDefault', null, 'Tételek')];
     if (state.category !== 'all') {
       const cat = Data.getCategoryMeta(state.category);
-      parts.push(cat.label);
+      parts.push(getCategoryDisplayLabel(cat));
     }
     if (state.storeId !== 'all') {
       const store = getStoreMetaSafe(state.storeId);
@@ -763,7 +858,7 @@
     const qty = Data.formatQuantity(item.quantity);
     const unit = item.unit || 'db';
     const priceValue = Number(item.estimatedPrice) || 0;
-    const priceText = priceValue > 0 ? Data.formatPrice(priceValue) : 'Nincs ár megadva';
+    const priceText = priceValue > 0 ? Data.formatPrice(priceValue) : tr('list.noPrice', null, 'Nincs ár megadva');
     const isPurchased = Boolean(item.purchased);
     const anyStoreFlag = isAnyStore(store);
 
@@ -776,7 +871,7 @@
             data-action="toggle"
             data-id="${escapeHtml(item.id)}"
             aria-pressed="${isPurchased}"
-            aria-label="${isPurchased ? 'Visszaállítás megvásárolandónak' : 'Megjelölés megvásároltként'}"
+            aria-label="${escapeHtml(isPurchased ? tr('list.toggleToPendingAria', null, 'Visszaállítás megvásárolandónak') : tr('list.toggleToPurchasedAria', null, 'Megjelölés megvásároltként'))}"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m5 12 5 5L20 7" />
@@ -788,14 +883,14 @@
             <div class="item-badges">
               <span class="category-badge">
                 <span class="cat-dot" style="background: ${escapeHtml(cat.color || '#64748b')};" aria-hidden="true"></span>
-                ${escapeHtml(cat.label)}
+                ${escapeHtml(getCategoryDisplayLabel(cat))}
               </span>
               <span class="store-badge${anyStoreFlag ? ' is-any' : ''}">
                 <span class="store-dot" style="background: ${escapeHtml(store.color || '#64748b')};" aria-hidden="true"></span>
                 ${escapeHtml(storeLabel)}
               </span>
               <span class="status-badge ${isPurchased ? 'status-badge--purchased' : 'status-badge--pending'}">
-                ${isPurchased ? 'Megvásárolva' : 'Várakozik'}
+                ${escapeHtml(isPurchased ? tr('list.statusPurchased', null, 'Megvásárolva') : tr('list.statusPending', null, 'Várakozik'))}
               </span>
             </div>
           </div>
@@ -813,15 +908,15 @@
             data-action="toggle"
             data-id="${escapeHtml(item.id)}"
           >
-            ${isPurchased ? 'Visszaállít' : 'Megvásárolva'}
+            ${escapeHtml(isPurchased ? tr('action.restorePending', null, 'Visszaállít') : tr('action.markPurchased', null, 'Megvásárolva'))}
           </button>
 
           <div class="item-action-group">
             <button type="button" class="card-btn" data-action="edit" data-id="${escapeHtml(item.id)}">
-              Szerkesztés
+              ${escapeHtml(tr('action.edit', null, 'Szerkesztés'))}
             </button>
             <button type="button" class="card-btn card-btn--danger" data-action="delete" data-id="${escapeHtml(item.id)}">
-              Törlés
+              ${escapeHtml(tr('action.delete', null, 'Törlés'))}
             </button>
           </div>
         </div>
@@ -845,16 +940,22 @@
     els.emptyState.hidden = false;
 
     if (!hasItems) {
-      els.emptyTitle.textContent = 'Ez a bevásárlólista még üres';
-      els.emptyDescription.textContent =
-        'Vedd fel az első tételt, és máris követheted a kategóriákat, üzleteket és a becsült végösszeget.';
-      els.btnEmptyAction.textContent = '+ Új tétel felvétele';
+      els.emptyTitle.textContent = tr('list.emptyTitle', null, 'Ez a bevásárlólista még üres');
+      els.emptyDescription.textContent = tr(
+        'list.emptyDesc',
+        null,
+        'Vedd fel az első tételt, és máris követheted a kategóriákat, üzleteket és a becsült végösszeget.'
+      );
+      els.btnEmptyAction.textContent = tr('list.emptyAddBtn', null, '+ Új tétel felvétele');
       els.btnEmptyAction.dataset.emptyAction = 'add';
     } else if (hasFilters) {
-      els.emptyTitle.textContent = 'Nincs a szűrésnek megfelelő tétel';
-      els.emptyDescription.textContent =
-        'Próbálj más keresőkifejezést, vagy állítsd vissza az aktív szűrőket.';
-      els.btnEmptyAction.textContent = 'Szűrők törlése';
+      els.emptyTitle.textContent = tr('list.emptyFilteredTitle', null, 'Nincs a szűrésnek megfelelő tétel');
+      els.emptyDescription.textContent = tr(
+        'list.emptyFilteredDesc',
+        null,
+        'Próbálj más keresőkifejezést, vagy állítsd vissza az aktív szűrőket.'
+      );
+      els.btnEmptyAction.textContent = tr('list.emptyResetBtn', null, 'Szűrők törlése');
       els.btnEmptyAction.dataset.emptyAction = 'reset';
     }
   }
@@ -876,7 +977,7 @@
 
     const viewLabel = getActiveViewLabel();
     els.listHeading.textContent = viewLabel;
-    els.listCount.textContent = `${filtered.length} találat`;
+    els.listCount.textContent = tr('list.resultCount', { count: filtered.length }, `${filtered.length} találat`);
     els.btnClearSearch.hidden = state.query.length === 0;
 
     const isCategoryMode = state.groupMode !== 'store';
@@ -891,15 +992,20 @@
       els.itemsContainer.innerHTML = groups
         .map((group) => {
           const isAny = Boolean(group.isAnyStore || group.key === ANY_STORE_ID);
+          const groupLabel = isCategoryMode
+            ? getCategoryDisplayLabel(group.key, group.label)
+            : isAny
+              ? tr('store.any', null, 'Bárhol')
+              : group.label;
           return `
             <section class="group-section">
               <header class="group-header${isAny && !isCategoryMode ? ' is-any-store' : ''}">
                 <div class="group-header-title">
                   <span class="${isCategoryMode ? 'cat-dot' : 'store-dot'}" style="background: ${escapeHtml(group.color || '#64748b')};" aria-hidden="true"></span>
-                  <span>${escapeHtml(group.label)}</span>
+                  <span>${escapeHtml(groupLabel)}</span>
                 </div>
                 <div class="group-header-meta">
-                  <span>Hátralévő: ${group.pendingCount} tétel</span>
+                  <span>${escapeHtml(tr('list.groupRemaining', { count: group.pendingCount }, `Hátralévő: ${group.pendingCount} tétel`))}</span>
                   <span class="group-header-total">${escapeHtml(Data.formatPrice(group.pendingTotal))}</span>
                 </div>
               </header>
@@ -930,12 +1036,22 @@
     els.maintPanelLists.hidden = state.maintTab !== 'lists';
     els.maintPanelStores.hidden = state.maintTab !== 'stores';
     els.maintPanelCatalog.hidden = state.maintTab !== 'catalog';
+    if (els.maintPanelMcp) {
+      els.maintPanelMcp.hidden = state.maintTab !== 'mcp';
+    }
+
+    if (state.maintTab === 'mcp') {
+      if (window.BevasarlolistaMCP && typeof window.BevasarlolistaMCP.load === 'function') {
+        window.BevasarlolistaMCP.load();
+      }
+      return;
+    }
 
     if (state.maintTab === 'lists') {
       const lists = Data.getListSummaries({ includeArchived: true }) || [];
       if (lists.length === 0) {
         els.maintListsContainer.innerHTML =
-          '<div class="empty-state"><p class="empty-description">Még nincs létrehozott lista.</p></div>';
+          `<div class="empty-state"><p class="empty-description">${escapeHtml(tr('maint.listsEmpty', null, 'Még nincs létrehozott lista.'))}</p></div>`;
         return;
       }
       els.maintListsContainer.innerHTML = lists
@@ -946,23 +1062,23 @@
               <div class="maint-row-main">
                 <div class="maint-row-title">
                   <span>${escapeHtml(list.name)}</span>
-                  ${isArchived ? '<span class="archived-badge">Archivált</span>' : ''}
+                  ${isArchived ? `<span class="archived-badge">${escapeHtml(tr('overview.archivedBadge', null, 'Archivált'))}</span>` : ''}
                 </div>
                 <div class="maint-row-meta">
-                  <span>${list.totalCount ?? 0} tétel</span>
-                  <span>Hátralévő: ${list.pendingCount ?? 0}</span>
-                  <span>Becsült: ${escapeHtml(Data.formatPrice(list.pendingTotal ?? 0))}</span>
-                  <span>Módosítva: ${escapeHtml(safeFormatDate(list.updatedAt || list.createdAt))}</span>
+                  <span>${escapeHtml(tr('filter.itemCount', { count: list.totalCount ?? 0 }, `${list.totalCount ?? 0} tétel`))}</span>
+                  <span>${escapeHtml(tr('maint.listsRowRemaining', { count: list.pendingCount ?? 0 }, `Hátralévő: ${list.pendingCount ?? 0}`))}</span>
+                  <span>${escapeHtml(tr('maint.listsRowEstimated', { total: Data.formatPrice(list.pendingTotal ?? 0) }, `Becsült: ${Data.formatPrice(list.pendingTotal ?? 0)}`))}</span>
+                  <span>${escapeHtml(tr('maint.listsRowUpdated', { date: safeFormatDate(list.updatedAt || list.createdAt) }, `Módosítva: ${safeFormatDate(list.updatedAt || list.createdAt)}`))}</span>
                 </div>
               </div>
               <div class="maint-row-actions">
-                <button type="button" class="card-btn" data-maint-list-action="open" data-id="${escapeHtml(list.id)}">Megnyitás</button>
-                <button type="button" class="card-btn" data-maint-list-action="rename" data-id="${escapeHtml(list.id)}">Átnevezés</button>
-                <button type="button" class="card-btn" data-maint-list-action="duplicate" data-id="${escapeHtml(list.id)}">Másolás</button>
+                <button type="button" class="card-btn" data-maint-list-action="open" data-id="${escapeHtml(list.id)}">${escapeHtml(tr('action.open', null, 'Megnyitás'))}</button>
+                <button type="button" class="card-btn" data-maint-list-action="rename" data-id="${escapeHtml(list.id)}">${escapeHtml(tr('action.rename', null, 'Átnevezés'))}</button>
+                <button type="button" class="card-btn" data-maint-list-action="duplicate" data-id="${escapeHtml(list.id)}">${escapeHtml(tr('action.duplicate', null, 'Másolás'))}</button>
                 <button type="button" class="card-btn" data-maint-list-action="${isArchived ? 'unarchive' : 'archive'}" data-id="${escapeHtml(list.id)}">
-                  ${isArchived ? 'Visszaállítás' : 'Archiválás'}
+                  ${escapeHtml(isArchived ? tr('action.unarchive', null, 'Visszaállítás') : tr('action.archive', null, 'Archiválás'))}
                 </button>
-                <button type="button" class="card-btn card-btn--danger" data-maint-list-action="delete" data-id="${escapeHtml(list.id)}">Törlés</button>
+                <button type="button" class="card-btn card-btn--danger" data-maint-list-action="delete" data-id="${escapeHtml(list.id)}">${escapeHtml(tr('action.delete', null, 'Törlés'))}</button>
               </div>
             </div>
           `;
@@ -980,10 +1096,10 @@
                 <div class="maint-row-title">
                   <span class="store-dot" style="background: ${escapeHtml(store.color || '#64748b')};" aria-hidden="true"></span>
                   <span>${escapeHtml(getStoreLabel(store))}</span>
-                  ${sys ? '<span class="system-badge">Rendszerérték</span>' : ''}
+                  ${sys ? `<span class="system-badge">${escapeHtml(tr('maint.systemBadge', null, 'Rendszerérték'))}</span>` : ''}
                 </div>
                 <div class="maint-row-meta">
-                  <span>Használatban: ${usage} tételen</span>
+                  <span>${escapeHtml(tr('maint.storeUsage', { count: usage }, `Használatban: ${usage} tételen`))}</span>
                 </div>
               </div>
               <div class="maint-row-actions">
@@ -991,8 +1107,8 @@
                   sys
                     ? ''
                     : `
-                  <button type="button" class="card-btn" data-store-action="edit" data-id="${escapeHtml(store.id)}">Szerkesztés</button>
-                  <button type="button" class="card-btn card-btn--danger" data-store-action="delete" data-id="${escapeHtml(store.id)}">Törlés</button>
+                  <button type="button" class="card-btn" data-store-action="edit" data-id="${escapeHtml(store.id)}">${escapeHtml(tr('action.edit', null, 'Szerkesztés'))}</button>
+                  <button type="button" class="card-btn card-btn--danger" data-store-action="delete" data-id="${escapeHtml(store.id)}">${escapeHtml(tr('action.delete', null, 'Törlés'))}</button>
                 `
                 }
               </div>
@@ -1001,12 +1117,21 @@
         })
         .join('');
     } else if (state.maintTab === 'catalog') {
+      const allEntries = Data.getCatalog({}) || [];
+      const totalCount = allEntries.length;
       const entries = Data.getCatalog({ query: state.catalogQuery }) || [];
-      els.btnMaintMergeCatalog.disabled = (Data.getCatalog({}) || []).length < 2;
+      els.btnMaintMergeCatalog.disabled = totalCount < 2;
+      if (els.btnClearCatalog) {
+        els.btnClearCatalog.hidden = totalCount === 0;
+      }
 
       if (entries.length === 0) {
+        const emptyMessage =
+          state.catalogQuery.trim() === ''
+            ? tr('maint.catalogEmpty', null, 'Még nincs bejegyzés a tételtörzsben.')
+            : tr('maint.catalogNoMatch', null, 'Nincs találat.');
         els.maintCatalogContainer.innerHTML =
-          '<div class="empty-state"><p class="empty-description">Nincs találat a tételtörzsben.</p></div>';
+          `<div class="empty-state"><p class="empty-description">${escapeHtml(emptyMessage)}</p></div>`;
         return;
       }
 
@@ -1014,7 +1139,6 @@
         .map((entry) => {
           const cat = Data.getCategoryMeta(entry.defaultCategory);
           const store = getStoreMetaSafe(entry.defaultStoreId || ANY_STORE_ID);
-          const price = Number(entry.lastPrice) || 0;
           const usage = entry.usageCount ?? entry.useCount ?? 0;
           return `
             <div class="maint-row">
@@ -1025,20 +1149,19 @@
                 <div class="maint-row-meta">
                   <span class="category-badge">
                     <span class="cat-dot" style="background: ${escapeHtml(cat.color || '#64748b')};" aria-hidden="true"></span>
-                    ${escapeHtml(cat.label)}
+                    ${escapeHtml(getCategoryDisplayLabel(cat))}
                   </span>
                   <span class="store-badge${isAnyStore(store) ? ' is-any' : ''}">
                     <span class="store-dot" style="background: ${escapeHtml(store.color || '#64748b')};" aria-hidden="true"></span>
                     ${escapeHtml(getStoreLabel(store))}
                   </span>
-                  <span>Alap egység: ${escapeHtml(entry.defaultUnit || 'db')}</span>
-                  <span>Utolsó ár: ${price > 0 ? escapeHtml(Data.formatPrice(price)) : '—'}</span>
-                  <span>Használva: ${usage}×</span>
+                  <span>${escapeHtml(tr('maint.catalogDefaultUnit', { unit: entry.defaultUnit || 'db' }, `Alap egység: ${entry.defaultUnit || 'db'}`))}</span>
+                  <span>${escapeHtml(tr('maint.catalogUsedCount', { count: usage }, `Használva: ${usage}×`))}</span>
                 </div>
               </div>
               <div class="maint-row-actions">
-                <button type="button" class="card-btn" data-catalog-action="edit" data-id="${escapeHtml(entry.id)}">Szerkesztés</button>
-                <button type="button" class="card-btn card-btn--danger" data-catalog-action="delete" data-id="${escapeHtml(entry.id)}">Törlés</button>
+                <button type="button" class="card-btn" data-catalog-action="edit" data-id="${escapeHtml(entry.id)}">${escapeHtml(tr('action.edit', null, 'Szerkesztés'))}</button>
+                <button type="button" class="card-btn card-btn--danger" data-catalog-action="delete" data-id="${escapeHtml(entry.id)}">${escapeHtml(tr('action.delete', null, 'Törlés'))}</button>
               </div>
             </div>
           `;
@@ -1079,7 +1202,6 @@
       .map((entry, idx) => {
         const cat = Data.getCategoryMeta(entry.defaultCategory);
         const store = getStoreMetaSafe(entry.defaultStoreId || ANY_STORE_ID);
-        const price = Number(entry.lastPrice) || 0;
         const usage = entry.usageCount ?? entry.useCount ?? 0;
         const active = idx === state.activeSuggestionIndex;
         return `
@@ -1092,13 +1214,12 @@
           >
             <div class="suggestion-top">
               <span class="suggestion-name">${escapeHtml(entry.name)}</span>
-              ${price > 0 ? `<span class="suggestion-price">${escapeHtml(Data.formatPrice(price))}</span>` : ''}
             </div>
             <div class="suggestion-meta">
-              <span><span class="cat-dot" style="display:inline-block;margin-right:4px;background:${escapeHtml(cat.color || '#64748b')};"></span>${escapeHtml(cat.label)}</span>
+              <span><span class="cat-dot" style="display:inline-block;margin-right:4px;background:${escapeHtml(cat.color || '#64748b')};"></span>${escapeHtml(getCategoryDisplayLabel(cat))}</span>
               <span>${escapeHtml(entry.defaultUnit || 'db')}</span>
               <span><span class="store-dot" style="display:inline-block;margin-right:4px;background:${escapeHtml(store.color || '#64748b')};"></span>${escapeHtml(getStoreLabel(store))}</span>
-              <span>${usage}× használva</span>
+              <span>${escapeHtml(tr('maint.suggestionUsedCount', { count: usage }, `${usage}× használva`))}</span>
             </div>
           </li>
         `;
@@ -1135,6 +1256,22 @@
     renderSuggestions();
   }
 
+  function ensureSelectHasOption(selectEl, value) {
+    if (!selectEl) return;
+    const normalized = value == null ? '' : String(value).trim();
+    if (!normalized) {
+      return;
+    }
+    const hasOption = Array.from(selectEl.options).some((opt) => opt.value === normalized);
+    if (!hasOption) {
+      const opt = document.createElement('option');
+      opt.value = normalized;
+      opt.textContent = normalized;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = normalized;
+  }
+
   function setStoreSelectValue(selectEl, storeId) {
     const candidate = storeId || ANY_STORE_ID;
     const hasOption = Array.from(selectEl.options).some((opt) => opt.value === candidate);
@@ -1148,17 +1285,10 @@
       els.inputCategory.value = entry.defaultCategory;
     }
     if (entry.defaultUnit) {
-      if (!els.inputUnit.querySelector(`option[value="${CSS.escape(entry.defaultUnit)}"]`)) {
-        const opt = document.createElement('option');
-        opt.value = entry.defaultUnit;
-        opt.textContent = entry.defaultUnit;
-        els.inputUnit.appendChild(opt);
-      }
-      els.inputUnit.value = entry.defaultUnit;
+      ensureSelectHasOption(els.inputUnit, entry.defaultUnit);
     }
     setStoreSelectValue(els.inputStore, entry.defaultStoreId);
-    const lastPrice = Number(entry.lastPrice) || 0;
-    els.inputPrice.value = lastPrice > 0 ? String(lastPrice) : '';
+    els.inputPrice.value = '';
 
     closeSuggestions();
     els.inputQuantity.focus();
@@ -1179,28 +1309,29 @@
 
   function openItemModal(item = null) {
     populateStoreSelects();
+    updateItemPriceLabel();
     setFormError('');
     closeSuggestions();
 
     if (item) {
       state.editingItemId = item.id;
-      els.modalTitle.textContent = 'Tétel szerkesztése';
-      els.btnSaveItem.textContent = 'Mentés';
+      els.modalTitle.textContent = tr('itemModal.editTitle', null, 'Tétel szerkesztése');
+      els.btnSaveItem.textContent = tr('action.save', null, 'Mentés');
       els.inputId.value = item.id;
       els.inputName.value = item.name || '';
       els.inputQuantity.value = item.quantity != null ? String(item.quantity) : '1';
-      els.inputUnit.value = item.unit || 'db';
+      ensureSelectHasOption(els.inputUnit, item.unit || 'db');
       els.inputCategory.value = item.category || 'egyeb';
       setStoreSelectValue(els.inputStore, item.storeId);
       els.inputPrice.value = Number(item.estimatedPrice) > 0 ? String(item.estimatedPrice) : '';
     } else {
       state.editingItemId = null;
-      els.modalTitle.textContent = 'Új tétel felvétele';
-      els.btnSaveItem.textContent = 'Hozzáadás';
+      els.modalTitle.textContent = tr('itemModal.newTitle', null, 'Új tétel felvétele');
+      els.btnSaveItem.textContent = tr('action.add', null, 'Hozzáadás');
       els.itemForm.reset();
       els.inputId.value = '';
       els.inputQuantity.value = '1';
-      els.inputUnit.value = Data.DEFAULT_UNITS?.[0] || 'db';
+      ensureSelectHasOption(els.inputUnit, Data.DEFAULT_UNITS?.[0] || 'db');
       els.inputCategory.value =
         state.category !== 'all' ? state.category : Data.DEFAULT_CATEGORIES?.[0]?.id || 'egyeb';
       els.inputStore.value = state.storeId !== 'all' ? state.storeId : ANY_STORE_ID;
@@ -1221,13 +1352,13 @@
     setFormError('');
 
     if (els.inputQuantity.validity && els.inputQuantity.validity.badInput) {
-      setFormError('A mennyiséghez érvényes számot adj meg.');
+      setFormError(tr('itemModal.errBadQuantity', null, 'A mennyiséghez érvényes számot adj meg.'));
       els.inputQuantity.focus();
       return;
     }
 
     if (els.inputPrice.validity && els.inputPrice.validity.badInput) {
-      setFormError('A becsült árhoz érvényes számot adj meg.');
+      setFormError(tr('itemModal.errBadPrice', null, 'A becsült árhoz érvényes számot adj meg.'));
       els.inputPrice.focus();
       return;
     }
@@ -1247,7 +1378,7 @@
 
     const validation = Data.validateItemInput(candidate, false);
     if (!validation.valid) {
-      setFormError(validation.error || 'Kérlek, ellenőrizd a megadott adatokat.');
+      setFormError(validation.error || tr('itemModal.errValidation', null, 'Kérlek, ellenőrizd a megadott adatokat.'));
       if (validation.errors && validation.errors.name) {
         els.inputName.focus();
       } else if (validation.errors && validation.errors.quantity) {
@@ -1273,31 +1404,31 @@
       : Data.addItem(payload);
 
     if (!result || !result.ok) {
-      setFormError((result && result.error) || 'Nem sikerült elmenteni a tételt.');
+      setFormError((result && result.error) || tr('itemModal.errSave', null, 'Nem sikerült elmenteni a tételt.'));
       return;
     }
 
     const wasEditing = Boolean(state.editingItemId);
     closeItemModal();
     render();
-    showFeedback(wasEditing ? 'Tétel frissítve.' : 'Új tétel hozzáadva.');
+    showFeedback(wasEditing ? tr('feedback.itemUpdated', null, 'Tétel frissítve.') : tr('feedback.itemAdded', null, 'Új tétel hozzáadva.'));
   }
 
   // ---------- List Actions ----------
 
   function promptCreateList() {
     openPromptDialog({
-      title: 'Új bevásárlólista',
-      label: 'Lista neve',
-      placeholder: 'pl. Heti nagybevásárlás',
-      confirmText: 'Létrehozás',
+      title: tr('confirmModal.newListTitle', null, 'Új bevásárlólista'),
+      label: tr('confirmModal.newListLabel', null, 'Lista neve'),
+      placeholder: tr('confirmModal.newListPlaceholder', null, 'pl. Heti nagybevásárlás'),
+      confirmText: tr('action.create', null, 'Létrehozás'),
       onSubmit: (name) => {
         const res = Data.createList(name);
         if (!res || !res.ok) {
-          return (res && res.error) || 'Nem sikerült létrehozni a listát.';
+          return (res && res.error) || tr('err.createList', null, 'Nem sikerült létrehozni a listát.');
         }
         render();
-        showFeedback(`„${res.list ? res.list.name : name}” lista létrehozva.`);
+        showFeedback(tr('feedback.listCreated', { name: res.list ? res.list.name : name }, `„${res.list ? res.list.name : name}” lista létrehozva.`));
         return null;
       }
     });
@@ -1314,17 +1445,17 @@
 
     if (action === 'rename') {
       openPromptDialog({
-        title: 'Lista átnevezése',
-        label: 'Új név',
+        title: tr('confirmModal.renameListTitle', null, 'Lista átnevezése'),
+        label: tr('confirmModal.renameListLabel', null, 'Új név'),
         initialValue: list.name,
-        confirmText: 'Mentés',
+        confirmText: tr('action.save', null, 'Mentés'),
         onSubmit: (name) => {
           const res = Data.renameList(id, name);
           if (!res || !res.ok) {
-            return (res && res.error) || 'Nem sikerült átnevezni a listát.';
+            return (res && res.error) || tr('err.renameList', null, 'Nem sikerült átnevezni a listát.');
           }
           render();
-          showFeedback('Lista átnevezve.');
+          showFeedback(tr('feedback.listRenamed', null, 'Lista átnevezve.'));
           return null;
         }
       });
@@ -1334,47 +1465,51 @@
     if (action === 'duplicate') {
       const res = Data.duplicateList(id);
       if (!res || !res.ok) {
-        showFeedback((res && res.error) || 'Nem sikerült lemásolni a listát.', { isError: true });
+        showFeedback((res && res.error) || tr('err.duplicateList', null, 'Nem sikerült lemásolni a listát.'), { isError: true });
         return;
       }
       render();
-      showFeedback('Lista lemásolva.');
+      showFeedback(tr('feedback.listDuplicated', null, 'Lista lemásolva.'));
       return;
     }
 
     if (action === 'archive') {
       const res = Data.archiveList(id);
       if (!res || !res.ok) {
-        showFeedback((res && res.error) || 'Nem sikerült archiválni a listát.', { isError: true });
+        showFeedback((res && res.error) || tr('err.archiveList', null, 'Nem sikerült archiválni a listát.'), { isError: true });
         return;
       }
       render();
-      showFeedback(`„${list.name}” archiválva.`);
+      showFeedback(tr('feedback.listArchived', { name: list.name }, `„${list.name}” archiválva.`));
       return;
     }
 
     if (action === 'unarchive') {
       const res = Data.unarchiveList(id);
       if (!res || !res.ok) {
-        showFeedback((res && res.error) || 'Nem sikerült visszaállítani a listát.', { isError: true });
+        showFeedback((res && res.error) || tr('err.unarchiveList', null, 'Nem sikerült visszaállítani a listát.'), { isError: true });
         return;
       }
       render();
-      showFeedback(`„${list.name}” visszaállítva.`);
+      showFeedback(tr('feedback.listUnarchived', { name: list.name }, `„${list.name}” visszaállítva.`));
       return;
     }
 
     if (action === 'delete') {
       const count = (Data.getItems(id) || []).length;
       openConfirmDialog({
-        title: 'Lista törlése',
-        message: `Biztosan törlöd a(z) „${list.name}” listát? A lista ${count} tételt tartalmaz. Ez a művelet nem vonható vissza.`,
-        confirmText: 'Lista törlése',
+        title: tr('confirmModal.deleteListTitle', null, 'Lista törlése'),
+        message: tr(
+          'confirmModal.deleteListMsg',
+          { name: list.name, count },
+          `Biztosan törlöd a(z) „${list.name}” listát? A lista ${count} tételt tartalmaz. Ez a művelet nem vonható vissza.`
+        ),
+        confirmText: tr('confirmModal.deleteListBtn', null, 'Lista törlése'),
         danger: true,
         onConfirm: () => {
           const res = Data.deleteList(id);
           if (!res || !res.ok) {
-            showFeedback((res && res.error) || 'Nem sikerült törölni a listát.', { isError: true });
+            showFeedback((res && res.error) || tr('err.deleteList', null, 'Nem sikerült törölni a listát.'), { isError: true });
             return;
           }
           if (state.activeListId === id) {
@@ -1384,7 +1519,7 @@
             }
           }
           render();
-          showFeedback(`„${list.name}” törölve.`);
+          showFeedback(tr('feedback.listDeleted', { name: list.name }, `„${list.name}” törölve.`));
         }
       });
     }
@@ -1398,13 +1533,13 @@
 
     if (store) {
       state.editingStoreId = store.id;
-      els.storeModalTitle.textContent = 'Üzlet szerkesztése';
+      els.storeModalTitle.textContent = tr('storeModal.editTitle', null, 'Üzlet szerkesztése');
       els.storeIdInput.value = store.id;
       els.storeNameInput.value = getStoreLabel(store);
       els.storeColorInput.value = store.color || STORE_SWATCHES[0];
     } else {
       state.editingStoreId = null;
-      els.storeModalTitle.textContent = 'Új üzlet felvétele';
+      els.storeModalTitle.textContent = tr('storeModal.newTitle', null, 'Új üzlet felvétele');
       els.storeIdInput.value = '';
       els.storeNameInput.value = '';
       els.storeColorInput.value = STORE_SWATCHES[0];
@@ -1418,7 +1553,7 @@
     const name = els.storeNameInput.value.trim();
     const color = els.storeColorInput.value;
     if (!name) {
-      els.storeFormError.textContent = 'Az üzlet neve nem lehet üres.';
+      els.storeFormError.textContent = tr('storeModal.errEmptyName', null, 'Az üzlet neve nem lehet üres.');
       els.storeFormError.hidden = false;
       els.storeNameInput.focus();
       return;
@@ -1429,7 +1564,7 @@
       : Data.createStore({ name, color });
 
     if (!res || !res.ok) {
-      els.storeFormError.textContent = (res && res.error) || 'Nem sikerült menteni az üzletet.';
+      els.storeFormError.textContent = (res && res.error) || tr('storeModal.errSave', null, 'Nem sikerült menteni az üzletet.');
       els.storeFormError.hidden = false;
       return;
     }
@@ -1437,7 +1572,7 @@
     populateStoreSelects();
     closeDialog(els.storeModal);
     render();
-    showFeedback(state.editingStoreId ? 'Üzlet frissítve.' : 'Új üzlet hozzáadva.');
+    showFeedback(state.editingStoreId ? tr('feedback.storeUpdated', null, 'Üzlet frissítve.') : tr('feedback.storeAdded', null, 'Új üzlet hozzáadva.'));
   }
 
   function handleStoreDelete(id) {
@@ -1445,14 +1580,18 @@
     if (!store || isAnyStore(store)) return;
     const usage = typeof Data.getStoreUsageCount === 'function' ? Data.getStoreUsageCount(id) : 0;
     openConfirmDialog({
-      title: 'Üzlet törlése',
-      message: `Biztosan törlöd a(z) „${getStoreLabel(store)}” üzletet? Jelenleg ${usage} tételt érint — ezek a tételek „Bárhol” értéket kapnak.`,
-      confirmText: 'Üzlet törlése',
+      title: tr('confirmModal.deleteStoreTitle', null, 'Üzlet törlése'),
+      message: tr(
+        'confirmModal.deleteStoreMsg',
+        { name: getStoreLabel(store), count: usage },
+        `Biztosan törlöd a(z) „${getStoreLabel(store)}” üzletet? Jelenleg ${usage} tételt érint — ezek a tételek „Bárhol” értéket kapnak.`
+      ),
+      confirmText: tr('confirmModal.deleteStoreBtn', null, 'Üzlet törlése'),
       danger: true,
       onConfirm: () => {
         const res = Data.deleteStore(id);
         if (!res || !res.ok) {
-          showFeedback((res && res.error) || 'Nem sikerült törölni az üzletet.', { isError: true });
+          showFeedback((res && res.error) || tr('err.deleteStore', null, 'Nem sikerült törölni az üzletet.'), { isError: true });
           return;
         }
         if (state.storeId === id) {
@@ -1460,7 +1599,7 @@
         }
         populateStoreSelects();
         render();
-        showFeedback(`„${getStoreLabel(store)}” törölve.`);
+        showFeedback(tr('feedback.storeDeleted', { name: getStoreLabel(store) }, `„${getStoreLabel(store)}” törölve.`));
       }
     });
   }
@@ -1474,20 +1613,19 @@
 
     if (entry) {
       state.editingCatalogId = entry.id;
-      els.catalogModalTitle.textContent = 'Tételtörzs szerkesztése';
+      els.catalogModalTitle.textContent = tr('catalogModal.editTitle', null, 'Tételtörzs szerkesztése');
       els.catalogIdInput.value = entry.id;
       els.catalogNameInput.value = entry.name || '';
       els.catalogCategoryInput.value = entry.defaultCategory || 'egyeb';
-      els.catalogUnitInput.value = entry.defaultUnit || 'db';
+      ensureSelectHasOption(els.catalogUnitInput, entry.defaultUnit || 'db');
       setStoreSelectValue(els.catalogStoreInput, entry.defaultStoreId);
-      els.catalogPriceInput.value = Number(entry.lastPrice) > 0 ? String(entry.lastPrice) : '';
     } else {
       state.editingCatalogId = null;
-      els.catalogModalTitle.textContent = 'Új tételtörzs bejegyzés';
+      els.catalogModalTitle.textContent = tr('catalogModal.newTitle', null, 'Új tételtörzs bejegyzés');
       els.catalogForm.reset();
       els.catalogIdInput.value = '';
       els.catalogCategoryInput.value = Data.DEFAULT_CATEGORIES?.[0]?.id || 'egyeb';
-      els.catalogUnitInput.value = Data.DEFAULT_UNITS?.[0] || 'db';
+      ensureSelectHasOption(els.catalogUnitInput, Data.DEFAULT_UNITS?.[0] || 'db');
       els.catalogStoreInput.value = ANY_STORE_ID;
     }
 
@@ -1498,19 +1636,9 @@
     event.preventDefault();
     const name = els.catalogNameInput.value.trim();
     if (!name) {
-      els.catalogFormError.textContent = 'A termék neve nem lehet üres.';
+      els.catalogFormError.textContent = tr('catalogModal.errEmptyName', null, 'A termék neve nem lehet üres.');
       els.catalogFormError.hidden = false;
       els.catalogNameInput.focus();
-      return;
-    }
-
-    const rawPrice = els.catalogPriceInput.value.trim();
-    const lastPrice =
-      rawPrice === '' ? 0 : Number(rawPrice.replace(/[\s\u00a0]/g, '').replace(',', '.'));
-    if (!Number.isFinite(lastPrice) || lastPrice < 0) {
-      els.catalogFormError.textContent = 'Érvényes, 0 vagy annál nagyobb árat adj meg.';
-      els.catalogFormError.hidden = false;
-      els.catalogPriceInput.focus();
       return;
     }
 
@@ -1518,8 +1646,7 @@
       name,
       defaultCategory: els.catalogCategoryInput.value,
       defaultUnit: els.catalogUnitInput.value,
-      defaultStoreId: els.catalogStoreInput.value || ANY_STORE_ID,
-      lastPrice
+      defaultStoreId: els.catalogStoreInput.value || ANY_STORE_ID
     };
 
     const res = state.editingCatalogId
@@ -1527,20 +1654,24 @@
       : Data.createCatalogEntry(payload);
 
     if (!res || !res.ok) {
-      els.catalogFormError.textContent = (res && res.error) || 'Nem sikerült menteni a bejegyzést.';
+      els.catalogFormError.textContent = (res && res.error) || tr('catalogModal.errSave', null, 'Nem sikerült menteni a bejegyzést.');
       els.catalogFormError.hidden = false;
       return;
     }
 
     closeDialog(els.catalogModal);
     render();
-    showFeedback(state.editingCatalogId ? 'Bejegyzés frissítve.' : 'Bejegyzés hozzáadva a tételtörzshöz.');
+    showFeedback(
+      state.editingCatalogId
+        ? tr('feedback.catalogUpdated', null, 'Bejegyzés frissítve.')
+        : tr('feedback.catalogAdded', null, 'Bejegyzés hozzáadva a tételtörzshöz.')
+    );
   }
 
   function openMergeModal() {
     const entries = Data.getCatalog({}) || [];
     if (entries.length < 2) {
-      showFeedback('Összevonáshoz legalább 2 tételtörzs-bejegyzés szükséges.', { isError: true });
+      showFeedback(tr('feedback.catalogMergeMin', null, 'Összevonáshoz legalább 2 tételtörzs-bejegyzés szükséges.'), { isError: true });
       return;
     }
 
@@ -1565,12 +1696,12 @@
     const chosenName = els.mergeName.value.trim();
 
     if (!sourceId || !targetId || sourceId === targetId) {
-      els.mergeFormError.textContent = 'Válassz két különböző bejegyzést az összevonáshoz.';
+      els.mergeFormError.textContent = tr('mergeModal.errDifferent', null, 'Válassz két különböző bejegyzést az összevonáshoz.');
       els.mergeFormError.hidden = false;
       return;
     }
     if (!chosenName) {
-      els.mergeFormError.textContent = 'A megmaradó név nem lehet üres.';
+      els.mergeFormError.textContent = tr('mergeModal.errEmptyName', null, 'A megmaradó név nem lehet üres.');
       els.mergeFormError.hidden = false;
       els.mergeName.focus();
       return;
@@ -1578,14 +1709,14 @@
 
     const res = Data.mergeCatalogEntries(sourceId, targetId, chosenName);
     if (!res || !res.ok) {
-      els.mergeFormError.textContent = (res && res.error) || 'Nem sikerült összevonni a bejegyzéseket.';
+      els.mergeFormError.textContent = (res && res.error) || tr('mergeModal.errMerge', null, 'Nem sikerült összevonni a bejegyzéseket.');
       els.mergeFormError.hidden = false;
       return;
     }
 
     closeDialog(els.mergeModal);
     render();
-    showFeedback('Tételtörzs bejegyzések összevonva.');
+    showFeedback(tr('feedback.catalogMerged', null, 'Tételtörzs bejegyzések összevonva.'));
   }
 
   // ---------- Event Binding ----------
@@ -1606,7 +1737,9 @@
 
     if (els.brandSubtitle) {
       els.brandSubtitle.textContent =
-        backend === 'sqlite' ? 'SQLite • Offline PWA' : 'Helyi tárhely • Offline PWA';
+        backend === 'sqlite'
+          ? tr('app.brandSubtitleSqlite', null, 'SQLite • Offline PWA')
+          : tr('app.brandSubtitleLocal', null, 'Helyi tárhely • Offline PWA');
     }
 
     els.syncStatusBadge.classList.remove(
@@ -1620,31 +1753,51 @@
     els.syncStatusBadge.setAttribute('aria-busy', String(syncState === 'syncing'));
     els.syncStatusBadge.disabled = syncState === 'syncing';
 
-    let label = 'Helyi mód';
-    let title = 'Kattints az azonnali szinkronizáláshoz';
+    let label = tr('sync.localMode', null, 'Helyi mód');
+    let title = tr('sync.titleIdle', null, 'Kattints az azonnali szinkronizáláshoz');
 
     if (syncState === 'syncing') {
-      label = 'Szinkronizálás...';
-      title = 'Szinkronizálás a szerverrel folyamatban...';
+      label = tr('sync.syncing', null, 'Szinkronizálás...');
+      title = tr('sync.titleSyncing', null, 'Szinkronizálás a szerverrel folyamatban...');
     } else if (syncState === 'synced') {
-      label = backend === 'sqlite' ? 'SQLite • Szinkronizálva' : 'Szinkronizálva';
+      label =
+        backend === 'sqlite'
+          ? tr('sync.sqliteSynced', null, 'SQLite • Szinkronizálva')
+          : tr('sync.synced', null, 'Szinkronizálva');
       if (current.lastSyncedAt) {
         const dt = new Date(current.lastSyncedAt);
         const formatted = Number.isNaN(dt.getTime())
           ? String(current.lastSyncedAt)
-          : dt.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        title = `Utoljára szinkronizálva: ${formatted} — kattints a frissítéshez`;
+          : I18N && typeof I18N.formatTime === 'function'
+            ? I18N.formatTime(dt)
+            : dt.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        title = tr(
+          'sync.titleSyncedAt',
+          { time: formatted },
+          `Utoljára szinkronizálva: ${formatted} — kattints a frissítéshez`
+        );
       }
     } else if (syncState === 'offline') {
-      label = 'Offline • Helyi mód';
-      title = 'Nincs kapcsolat a szerverrel. Kattints az újrapróbálkozáshoz';
+      label = tr('sync.offline', null, 'Offline • Helyi mód');
+      title = tr('sync.titleOffline', null, 'Nincs kapcsolat a szerverrel. Kattints az újrapróbálkozáshoz');
     } else if (syncState === 'error') {
-      label = 'Szinkron hiba';
+      label = tr('sync.error', null, 'Szinkron hiba');
       title = current.error
-        ? `Szinkron hiba: ${current.error} — kattints az újrapróbálkozáshoz`
-        : 'Hiba történt a szinkronizálás során. Kattints az újrapróbálkozáshoz';
+        ? tr(
+            'sync.titleError',
+            { error: current.error },
+            `Szinkron hiba: ${current.error} — kattints az újrapróbálkozáshoz`
+          )
+        : tr(
+            'sync.titleErrorGeneric',
+            null,
+            'Hiba történt a szinkronizálás során. Kattints az újrapróbálkozáshoz'
+          );
     } else {
-      label = backend === 'sqlite' ? 'SQLite • Kész' : 'Helyi mód';
+      label =
+        backend === 'sqlite'
+          ? tr('sync.sqliteReady', null, 'SQLite • Kész')
+          : tr('sync.localMode', null, 'Helyi mód');
     }
 
     els.syncStatusText.textContent = label;
@@ -1652,13 +1805,34 @@
   }
 
   function bindEvents() {
+    // Language & currency switcher
+    if (els.langButtons) {
+      els.langButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextLang = btn.dataset.langChoice;
+          if (!I18N || !nextLang) return;
+          I18N.setLang(nextLang);
+        });
+      });
+    }
+    if (els.currencySelect) {
+      els.currencySelect.addEventListener('change', () => {
+        if (!I18N) return;
+        I18N.setCurrency(els.currencySelect.value);
+      });
+    }
+
     // Manual server sync trigger
     if (els.syncStatusBadge) {
       els.syncStatusBadge.addEventListener('click', () => {
         if (Data && typeof Data.syncNow === 'function') {
           Promise.resolve(Data.syncNow()).catch((err) => {
             showFeedback(
-              `Szinkronizálási hiba: ${err && err.message ? err.message : 'ismeretlen hiba'}`,
+              tr(
+                'sync.feedbackError',
+                { error: err && err.message ? err.message : tr('sync.unknownError', null, 'ismeretlen hiba') },
+                `Szinkronizálási hiba: ${err && err.message ? err.message : 'ismeretlen hiba'}`
+              ),
               { isError: true }
             );
           });
@@ -1785,7 +1959,7 @@
       const result = Data.clearPurchased(listId);
       if (!result || !result.ok) {
         showFeedback(
-          (result && result.error) || 'Nem sikerült törölni a megvásárolt tételeket.',
+          (result && result.error) || tr('err.clearPurchased', null, 'Nem sikerült törölni a megvásárolt tételeket.'),
           { isError: true }
         );
         return;
@@ -1794,7 +1968,7 @@
       const removedItems = Array.isArray(result.removedItems) ? result.removedItems : [];
       const count = result.removedCount || removedItems.length;
       if (count > 0) {
-        showFeedback(`${count} megvásárolt tétel törölve.`, {
+        showFeedback(tr('feedback.purchasedCleared', { count }, `${count} megvásárolt tétel törölve.`), {
           durationMs: UNDO_TIMEOUT_MS,
           undo:
             removedItems.length > 0 && typeof Data.restoreItems === 'function'
@@ -1802,7 +1976,7 @@
                   const res = Data.restoreItems(removedItems);
                   if (res && res.ok) {
                     render();
-                    showFeedback(`${count} tétel visszaállítva.`);
+                    showFeedback(tr('feedback.itemsRestored', { count }, `${count} tétel visszaállítva.`));
                   }
                 }
               : null
@@ -1820,7 +1994,7 @@
         const result = Data.togglePurchased(id);
         if (!result || !result.ok) {
           showFeedback(
-            (result && result.error) || 'Nem sikerült módosítani az állapotot.',
+            (result && result.error) || tr('err.toggleStatus', null, 'Nem sikerült módosítani az állapotot.'),
             { isError: true }
           );
           return;
@@ -1839,26 +2013,33 @@
         const result = Data.deleteItem(id);
         if (!result || !result.ok) {
           showFeedback(
-            (result && result.error) || 'Nem sikerült törölni a tételt.',
+            (result && result.error) || tr('err.deleteItem', null, 'Nem sikerült törölni a tételt.'),
             { isError: true }
           );
           return;
         }
         const deletedItem = result.deleted;
         render();
-        showFeedback(`„${deletedItem ? deletedItem.name : 'Tétel'}” törölve.`, {
-          durationMs: UNDO_TIMEOUT_MS,
-          undo:
-            deletedItem && typeof Data.restoreItem === 'function'
-              ? () => {
-                  const res = Data.restoreItem(deletedItem);
-                  if (res && res.ok) {
-                    render();
-                    showFeedback('Tétel visszaállítva.');
+        showFeedback(
+          tr(
+            'feedback.itemDeleted',
+            { name: deletedItem ? deletedItem.name : tr('list.headingDefault', null, 'Tétel') },
+            `„${deletedItem ? deletedItem.name : 'Tétel'}” törölve.`
+          ),
+          {
+            durationMs: UNDO_TIMEOUT_MS,
+            undo:
+              deletedItem && typeof Data.restoreItem === 'function'
+                ? () => {
+                    const res = Data.restoreItem(deletedItem);
+                    if (res && res.ok) {
+                      render();
+                      showFeedback(tr('feedback.itemRestored', null, 'Tétel visszaállítva.'));
+                    }
                   }
-                }
-              : null
-        });
+                : null
+          }
+        );
       }
     });
 
@@ -1874,6 +2055,42 @@
     els.btnMaintNewStore.addEventListener('click', () => openStoreModal());
     els.btnMaintNewCatalog.addEventListener('click', () => openCatalogModal());
     els.btnMaintMergeCatalog.addEventListener('click', openMergeModal);
+    if (els.btnClearCatalog) {
+      els.btnClearCatalog.addEventListener('click', () => {
+        const allEntries = Data.getCatalog({}) || [];
+        const totalCount = allEntries.length;
+        if (totalCount === 0) return;
+
+        openConfirmDialog({
+          title: tr('confirmModal.clearCatalogTitle', null, 'Tételtörzs ürítése'),
+          message: tr(
+            'confirmModal.clearCatalogMsg',
+            { count: totalCount },
+            `Biztosan törlöd a tételtörzs mind a(z) ${totalCount} bejegyzését? Ez csak a tételtörzset üríti, a listák és a listákon lévő tételek nem törlődnek.`
+          ),
+          confirmText: tr('confirmModal.clearCatalogBtn', null, 'Tételtörzs ürítése'),
+          danger: true,
+          onConfirm: () => {
+            if (typeof Data.clearCatalog !== 'function') {
+              showFeedback(tr('feedback.catalogClearUnavailable', null, 'A tételtörzs ürítése jelenleg nem érhető el.'), { isError: true });
+              return;
+            }
+            const res = Data.clearCatalog();
+            if (!res || !res.ok) {
+              showFeedback(
+                (res && res.error) || tr('err.clearCatalog', null, 'Nem sikerült kiüríteni a tételtörzset.'),
+                { isError: true }
+              );
+              return;
+            }
+            const removedCount =
+              typeof res.removedCount === 'number' ? res.removedCount : totalCount;
+            render();
+            showFeedback(tr('feedback.catalogCleared', { count: removedCount }, `Tételtörzs kiürítve (${removedCount} bejegyzés).`));
+          }
+        });
+      });
+    }
 
     els.catalogSearchInput.addEventListener('input', () => {
       state.catalogQuery = els.catalogSearchInput.value;
@@ -1910,21 +2127,25 @@
         openCatalogModal(entry);
       } else if (catalogAction === 'delete') {
         openConfirmDialog({
-          title: 'Tételtörzs-bejegyzés törlése',
-          message: `Biztosan törlöd a(z) „${entry.name}” bejegyzést a tételtörzsből? A meglévő bevásárlólistákon szereplő tételek NEM törlődnek.`,
-          confirmText: 'Bejegyzés törlése',
+          title: tr('confirmModal.deleteCatalogTitle', null, 'Tételtörzs-bejegyzés törlése'),
+          message: tr(
+            'confirmModal.deleteCatalogMsg',
+            { name: entry.name },
+            `Biztosan törlöd a(z) „${entry.name}” bejegyzést a tételtörzsből? A meglévő bevásárlólistákon szereplő tételek NEM törlődnek.`
+          ),
+          confirmText: tr('confirmModal.deleteCatalogBtn', null, 'Bejegyzés törlése'),
           danger: true,
           onConfirm: () => {
             const res = Data.deleteCatalogEntry(id);
             if (!res || !res.ok) {
               showFeedback(
-                (res && res.error) || 'Nem sikerült törölni a bejegyzést.',
+                (res && res.error) || tr('err.deleteCatalog', null, 'Nem sikerült törölni a bejegyzést.'),
                 { isError: true }
               );
               return;
             }
             render();
-            showFeedback('Bejegyzés törölve a tételtörzsből.');
+            showFeedback(tr('feedback.catalogDeleted', null, 'Bejegyzés törölve a tételtörzsből.'));
           }
         });
       }
@@ -1993,7 +2214,7 @@
       if (state.confirmMode === 'prompt') {
         const value = els.confirmInput.value.trim();
         if (!value && !state.confirmAllowEmpty) {
-          els.confirmError.textContent = 'A név nem lehet üres.';
+          els.confirmError.textContent = tr('confirmModal.errEmptyName', null, 'A név nem lehet üres.');
           els.confirmError.hidden = false;
           els.confirmInput.focus();
           return;
@@ -2091,13 +2312,31 @@
 
   function init() {
     if (!Data) {
-      showFeedback('Hiba: az adatmodul (js/data.js) nem töltődött be.', { isError: true });
+      showFeedback(tr('feedback.dataModuleMissing', null, 'Hiba: az adatmodul (js/data.js) nem töltődött be.'), { isError: true });
       return;
     }
 
+    if (I18N && typeof I18N.applyTranslations === 'function') {
+      I18N.applyTranslations();
+    }
+    syncLocaleControls();
     populateSelects();
     bindEvents();
     render();
+
+    if (I18N && typeof I18N.onChange === 'function') {
+      I18N.onChange(() => {
+        I18N.applyTranslations();
+        syncLocaleControls();
+        populateSelects();
+        if (typeof Data.getSyncStatus === 'function') {
+          updateSyncStatusUI(Data.getSyncStatus());
+        } else {
+          updateSyncStatusUI();
+        }
+        render();
+      });
+    }
 
     if (typeof Data.onSyncStatusChange === 'function') {
       Data.onSyncStatusChange(updateSyncStatusUI);

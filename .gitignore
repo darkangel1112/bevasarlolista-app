@@ -1,21 +1,28 @@
-# SQLite adatbázis és ideiglenes fájlok (első indításkor automatikusan létrejönnek)
-data/*.db
-data/*.db-wal
-data/*.db-shm
-data/*.sqlite
-data/*.sqlite3
+# SQLite database and temporary files (auto-created on first run)
+data/*.db*
+data/*.sqlite*
+data/backups/
 
-# Környezeti változók / titkos kulcsok
+# Environment variables / secrets
 .env
 .env.*
 !.env.example
 
-# Python gyorsítótár
+# Local overrides and logs
+*.log
+logs/
+*.local
+
+# Python cache
 __pycache__/
 *.py[cod]
 *$py.class
 
-# Operációs rendszer / szerkesztő fájlok
+# OS / editor files
 .DS_Store
 Thumbs.db
 desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
