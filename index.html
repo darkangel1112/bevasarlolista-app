@@ -1,0 +1,1512 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1120" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Modern, sötét vezérlőpult stílusú, offline is használható magyar bevásárlólista alkalmazás."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="Bevásárló" />
+
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="192x192"
+      href="./icons/icon-192.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="./icons/apple-touch-icon.png"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+
+    <title>Bevásárlólista</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navigáció és szűrők">
+        <div class="brand">
+          <img
+            class="brand-icon"
+            src="./icons/icon.svg"
+            width="38"
+            height="38"
+            alt=""
+            aria-hidden="true"
+          />
+          <div class="brand-text">
+            <span class="brand-title">Bevásárlólista</span>
+            <span id="brand-subtitle" class="brand-subtitle">Helyi tárhely • Offline PWA</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="sync-status-badge"
+          class="sync-status-badge is-idle"
+          title="Kattints az azonnali szinkronizáláshoz"
+          aria-live="polite"
+        >
+          <span class="sync-status-main">
+            <span class="sync-status-dot" aria-hidden="true"></span>
+            <span id="sync-status-text" class="sync-status-text">Helyi mód</span>
+          </span>
+          <svg
+            class="sync-status-refresh"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </button>
+
+        <section class="sidebar-section" aria-label="Fő navigáció">
+          <h2 class="sidebar-heading">Nézetek</h2>
+          <nav class="filter-list nav-list" aria-label="Fő nézetek">
+            <button
+              type="button"
+              id="nav-overview"
+              class="filter-btn is-active"
+              data-nav="overview"
+              aria-current="page"
+            >
+              <span class="filter-btn-label">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                </svg>
+                Listák
+              </span>
+              <span class="filter-count" id="nav-lists-count">0</span>
+            </button>
+            <button
+              type="button"
+              id="nav-maintenance"
+              class="filter-btn"
+              data-nav="maintenance"
+            >
+              <span class="filter-btn-label">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                Karbantartás
+              </span>
+            </button>
+          </nav>
+        </section>
+
+        <div id="sidebar-list-filters" class="sidebar-filters-wrap" hidden>
+          <section class="sidebar-section" aria-labelledby="status-filter-heading">
+            <h2 id="status-filter-heading" class="sidebar-heading">Állapot</h2>
+            <nav
+              id="status-filters"
+              class="filter-list"
+              aria-label="Állapot szűrők"
+            >
+              <button
+                type="button"
+                class="filter-btn is-active"
+                data-status="all"
+                aria-pressed="true"
+              >
+                <span class="filter-btn-label">
+                  <span class="status-dot status-dot--all" aria-hidden="true"></span>
+                  Összes
+                </span>
+                <span class="filter-count" id="count-status-all">0</span>
+              </button>
+              <button
+                type="button"
+                class="filter-btn"
+                data-status="pending"
+                aria-pressed="false"
+              >
+                <span class="filter-btn-label">
+                  <span class="status-dot status-dot--pending" aria-hidden="true"></span>
+                  Megvásárolandó
+                </span>
+                <span class="filter-count" id="count-status-pending">0</span>
+              </button>
+              <button
+                type="button"
+                class="filter-btn"
+                data-status="purchased"
+                aria-pressed="false"
+              >
+                <span class="filter-btn-label">
+                  <span class="status-dot status-dot--purchased" aria-hidden="true"></span>
+                  Megvásárolt
+                </span>
+                <span class="filter-count" id="count-status-purchased">0</span>
+              </button>
+            </nav>
+          </section>
+
+          <section
+            class="sidebar-section sidebar-section--categories"
+            aria-labelledby="category-filter-heading"
+          >
+            <h2 id="category-filter-heading" class="sidebar-heading">Kategóriák</h2>
+            <nav
+              id="category-filters"
+              class="filter-list filter-list--categories"
+              aria-label="Kategória szűrők"
+            ></nav>
+          </section>
+
+          <section
+            class="sidebar-section sidebar-section--stores"
+            aria-labelledby="store-filter-heading"
+          >
+            <h2 id="store-filter-heading" class="sidebar-heading">Üzletek</h2>
+            <nav
+              id="store-filters"
+              class="filter-list filter-list--stores"
+              aria-label="Üzlet szűrők"
+            ></nav>
+          </section>
+
+          <section
+            class="sidebar-section sidebar-section--summary"
+            aria-label="Rövid összesítés"
+          >
+            <h2 class="sidebar-heading">Összesítő</h2>
+            <div class="sidebar-summary">
+              <div class="sidebar-summary-row">
+                <span>Hátralévő</span>
+                <strong id="sidebar-pending-count">0 tétel</strong>
+              </div>
+              <div class="sidebar-summary-row">
+                <span>Kosárban</span>
+                <strong id="sidebar-purchased-count">0 tétel</strong>
+              </div>
+              <div class="sidebar-summary-row sidebar-summary-row--total">
+                <span>Becsült összeg</span>
+                <strong id="sidebar-pending-total">0 Ft</strong>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section
+          id="pwa-install-box"
+          class="sidebar-section pwa-box"
+          aria-labelledby="pwa-box-heading"
+        >
+          <div class="pwa-box-header">
+            <h2 id="pwa-box-heading" class="sidebar-heading">Alkalmazás</h2>
+            <span id="pwa-status-badge" class="pwa-badge">Web</span>
+          </div>
+          <p id="pwa-install-note" class="pwa-note">
+            Telepíthető a telefonodra vagy számítógépedre offline eléréshez.
+          </p>
+          <button
+            type="button"
+            id="btn-install-pwa"
+            class="btn btn-secondary btn-block"
+            hidden
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+            Alkalmazás telepítése
+          </button>
+        </section>
+      </aside>
+
+      <div class="main-area">
+        <div
+          id="sw-update-banner"
+          class="update-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          <span class="update-banner-text">
+            <span class="update-dot" aria-hidden="true"></span>
+            Új verzió érhető el az alkalmazáshoz.
+          </span>
+          <button type="button" id="btn-sw-update" class="btn btn-update">
+            Frissítés
+          </button>
+        </div>
+
+        <header class="topbar">
+          <div class="topbar-title-group">
+            <div class="topbar-nav-row">
+              <button
+                type="button"
+                id="btn-back-to-lists"
+                class="btn btn-back"
+                hidden
+              >
+                ← Vissza a listákhoz
+              </button>
+            </div>
+            <h1 id="topbar-title" class="topbar-title">Bevásárlólisták</h1>
+            <p id="topbar-subtitle" class="topbar-subtitle">
+              Válassz egy listát, vagy hozz létre újat
+            </p>
+          </div>
+
+          <div class="topbar-actions">
+            <div id="topbar-search-wrap" class="search-field" hidden>
+              <svg
+                class="search-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="Keresés a tételek között..."
+                autocomplete="off"
+                aria-label="Keresés a tételek között"
+              />
+              <button
+                type="button"
+                id="btn-clear-search"
+                class="search-clear"
+                aria-label="Keresés törlése"
+                hidden
+              >
+                ×
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="btn-open-maintenance-top"
+              class="btn btn-secondary"
+            >
+              Karbantartás
+            </button>
+
+            <button type="button" id="btn-new-list-top" class="btn btn-primary">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              <span>Új lista</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-open-new"
+              class="btn btn-primary"
+              hidden
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+              <span>Új tétel</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="content">
+          <div
+            id="app-feedback"
+            class="feedback-banner"
+            role="status"
+            aria-live="polite"
+            hidden
+          >
+            <span id="app-feedback-text" class="feedback-text"></span>
+            <div class="feedback-actions">
+              <button
+                type="button"
+                id="btn-feedback-undo"
+                class="btn btn-undo"
+                hidden
+              >
+                Visszavonás
+              </button>
+              <button
+                type="button"
+                id="btn-feedback-close"
+                class="feedback-close"
+                aria-label="Üzenet bezárása"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <!-- 1. LISTÁK ÁTTEKINTŐ NÉZET -->
+          <section
+            id="view-overview"
+            class="view-section"
+            aria-labelledby="overview-heading"
+          >
+            <div class="overview-toolbar">
+              <div class="segmented-control" role="tablist" aria-label="Listák állapota">
+                <button
+                  type="button"
+                  id="overview-tab-active"
+                  class="segmented-btn is-active"
+                  role="tab"
+                  aria-selected="true"
+                  data-overview-filter="active"
+                >
+                  Aktív listák
+                  <span class="segmented-count" id="overview-count-active">0</span>
+                </button>
+                <button
+                  type="button"
+                  id="overview-tab-archived"
+                  class="segmented-btn"
+                  role="tab"
+                  aria-selected="false"
+                  data-overview-filter="archived"
+                >
+                  Archiváltak
+                  <span class="segmented-count" id="overview-count-archived">0</span>
+                </button>
+              </div>
+              <h2 id="overview-heading" class="visually-hidden">Bevásárlólisták áttekintése</h2>
+            </div>
+
+            <div id="lists-grid" class="lists-grid"></div>
+
+            <div id="overview-empty" class="empty-state" hidden>
+              <div class="empty-icon" aria-hidden="true">
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                  <rect x="9" y="3" width="6" height="4" rx="1" />
+                </svg>
+              </div>
+              <h3 id="overview-empty-title" class="empty-title">Nincs archivált lista</h3>
+              <p id="overview-empty-desc" class="empty-description">
+                Az archivált listák itt jelennek meg, és bármikor visszaállíthatók.
+              </p>
+            </div>
+          </section>
+
+          <!-- 2. LISTA NÉZET -->
+          <section
+            id="view-list"
+            class="view-section"
+            aria-labelledby="list-heading"
+            hidden
+          >
+            <section class="stats-grid" aria-label="Összesítők">
+              <article class="stat-card">
+                <div class="stat-card-top">
+                  <span class="stat-label">Megvásárolandó</span>
+                  <span class="stat-icon stat-icon--blue" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="9" cy="21" r="1" />
+                      <circle cx="20" cy="21" r="1" />
+                      <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
+                    </svg>
+                  </span>
+                </div>
+                <div class="stat-value" id="stat-pending-count">0</div>
+                <p class="stat-hint" id="stat-pending-hint">Nyitott tétel a listán</p>
+              </article>
+
+              <article class="stat-card">
+                <div class="stat-card-top">
+                  <span class="stat-label">Megvásárolt</span>
+                  <span class="stat-icon stat-icon--teal" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m5 12 5 5L20 7" />
+                    </svg>
+                  </span>
+                </div>
+                <div class="stat-value" id="stat-purchased-count">0</div>
+                <p class="stat-hint" id="stat-purchased-hint">Bepipált tétel</p>
+              </article>
+
+              <article class="stat-card stat-card--accent">
+                <div class="stat-card-top">
+                  <span class="stat-label">Becsült végösszeg</span>
+                  <span class="stat-icon stat-icon--cyan" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="2" y="5" width="20" height="14" rx="2" />
+                      <path d="M2 10h20" />
+                    </svg>
+                  </span>
+                </div>
+                <div class="stat-value stat-value--price" id="stat-pending-total">
+                  0 Ft
+                </div>
+                <p class="stat-hint" id="stat-total-hint">
+                  Csak a megvásárolandó tételekre
+                </p>
+              </article>
+            </section>
+
+            <section class="list-section">
+              <div class="list-toolbar">
+                <div class="list-toolbar-title">
+                  <h2 id="list-heading" class="list-heading">Tételek</h2>
+                  <span id="list-count" class="list-count">0 találat</span>
+                </div>
+
+                <div class="list-toolbar-actions">
+                  <div
+                    class="segmented-control segmented-control--compact"
+                    role="group"
+                    aria-label="Csoportosítás"
+                  >
+                    <button
+                      type="button"
+                      id="group-by-category"
+                      class="segmented-btn is-active"
+                      data-group-mode="category"
+                      aria-pressed="true"
+                    >
+                      Kategória
+                    </button>
+                    <button
+                      type="button"
+                      id="group-by-store"
+                      class="segmented-btn"
+                      data-group-mode="store"
+                      aria-pressed="false"
+                    >
+                      Üzlet
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="btn-clear-purchased"
+                    class="btn btn-ghost-danger"
+                    hidden
+                  >
+                    Megvásároltak törlése
+                  </button>
+                </div>
+              </div>
+
+              <div id="items-container" class="grouped-items" aria-live="polite"></div>
+
+              <div id="empty-state" class="empty-state" hidden>
+                <div class="empty-icon" aria-hidden="true">
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                    <path d="M3 6h18" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                  </svg>
+                </div>
+                <h3 id="empty-title" class="empty-title">A bevásárlólista még üres</h3>
+                <p id="empty-description" class="empty-description">
+                  Adj hozzá új tételeket a könnyű áttekintéshez és becsült költségkövetéshez.
+                </p>
+                <button type="button" id="btn-empty-action" class="btn btn-primary">
+                  + Új tétel felvétele
+                </button>
+              </div>
+            </section>
+          </section>
+
+          <!-- 3. KARBANTARTÁS NÉZET -->
+          <section
+            id="view-maintenance"
+            class="view-section"
+            aria-labelledby="maintenance-heading"
+            hidden
+          >
+            <h2 id="maintenance-heading" class="visually-hidden">Karbantartás</h2>
+            <div class="maintenance-tabs" role="tablist" aria-label="Karbantartási szekciók">
+              <button
+                type="button"
+                id="maint-tab-lists"
+                class="segmented-btn is-active"
+                role="tab"
+                aria-selected="true"
+                data-maint-tab="lists"
+              >
+                Listák
+              </button>
+              <button
+                type="button"
+                id="maint-tab-stores"
+                class="segmented-btn"
+                role="tab"
+                aria-selected="false"
+                data-maint-tab="stores"
+              >
+                Üzletek
+              </button>
+              <button
+                type="button"
+                id="maint-tab-catalog"
+                class="segmented-btn"
+                role="tab"
+                aria-selected="false"
+                data-maint-tab="catalog"
+              >
+                Tételtörzs
+              </button>
+            </div>
+
+            <!-- Karbantartás: Listák -->
+            <div id="maint-panel-lists" class="maint-panel" role="tabpanel">
+              <div class="maint-panel-header">
+                <div>
+                  <h3 class="maint-title">Minden bevásárlólista</h3>
+                  <p class="maint-subtitle">
+                    Aktív és archivált listák átnevezése, másolása, archiválása vagy törlése.
+                  </p>
+                </div>
+                <button type="button" id="btn-maint-new-list" class="btn btn-primary">
+                  + Új lista
+                </button>
+              </div>
+              <div id="maint-lists-container" class="maint-list"></div>
+            </div>
+
+            <!-- Karbantartás: Üzletek -->
+            <div id="maint-panel-stores" class="maint-panel" role="tabpanel" hidden>
+              <div class="maint-panel-header">
+                <div>
+                  <h3 class="maint-title">Üzletek kezelése</h3>
+                  <p class="maint-subtitle">
+                    Adj hozzá új boltokat színjelöléssel, vagy szerkeszd a meglévőket.
+                  </p>
+                </div>
+                <button type="button" id="btn-maint-new-store" class="btn btn-primary">
+                  + Új üzlet
+                </button>
+              </div>
+              <div id="maint-stores-container" class="maint-list"></div>
+            </div>
+
+            <!-- Karbantartás: Tételtörzs -->
+            <div id="maint-panel-catalog" class="maint-panel" role="tabpanel" hidden>
+              <div class="maint-panel-header">
+                <div>
+                  <h3 class="maint-title">Tételtörzs (Sablonok)</h3>
+                  <p class="maint-subtitle">
+                    Ismétlődő tételek alapértelmezett kategóriával, mértékegységgel, üzlettel és utolsó árral.
+                  </p>
+                </div>
+                <div class="maint-header-actions">
+                  <button type="button" id="btn-maint-merge-catalog" class="btn btn-secondary">
+                    Összevonás
+                  </button>
+                  <button type="button" id="btn-maint-new-catalog" class="btn btn-primary">
+                    + Új bejegyzés
+                  </button>
+                </div>
+              </div>
+
+              <div class="search-field maint-search">
+                <svg
+                  class="search-icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="search"
+                  id="catalog-search-input"
+                  class="search-input"
+                  placeholder="Keresés a tételtörzsben..."
+                  autocomplete="off"
+                  aria-label="Keresés a tételtörzsben"
+                />
+              </div>
+
+              <div id="maint-catalog-container" class="maint-list"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- TÉTEL MODÁL -->
+    <div
+      id="item-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      hidden
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <h2 id="modal-title" class="modal-title">Új tétel felvétele</h2>
+            <p class="modal-subtitle">
+              Add meg a termék adatait és opcionálisan a becsült árat.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-close-modal"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="item-form" class="modal-form" novalidate>
+          <input type="hidden" id="item-id" />
+
+          <div class="form-field autocomplete-field">
+            <label for="item-name" class="form-label">Termék neve *</label>
+            <input
+              type="text"
+              id="item-name"
+              name="name"
+              class="form-input"
+              placeholder="pl. Teljes kiőrlésű kenyér"
+              maxlength="120"
+              required
+              autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="catalog-suggestions"
+            />
+            <ul
+              id="catalog-suggestions"
+              class="suggestions-list"
+              role="listbox"
+              aria-label="Tételtörzs javaslatok"
+              hidden
+            ></ul>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field">
+              <label for="item-quantity" class="form-label">Mennyiség</label>
+              <input
+                type="number"
+                id="item-quantity"
+                name="quantity"
+                class="form-input"
+                min="0.01"
+                step="any"
+                value="1"
+                inputmode="decimal"
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="item-unit" class="form-label">Mértékegység</label>
+              <select id="item-unit" name="unit" class="form-select"></select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field">
+              <label for="item-category" class="form-label">Kategória</label>
+              <select id="item-category" name="category" class="form-select"></select>
+            </div>
+
+            <div class="form-field">
+              <label for="item-store" class="form-label">Üzlet</label>
+              <select id="item-store" name="storeId" class="form-select"></select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="item-price" class="form-label">Tétel becsült ára összesen (Ft)</label>
+            <input
+              type="number"
+              id="item-price"
+              name="estimatedPrice"
+              class="form-input"
+              min="0"
+              step="any"
+              placeholder="0"
+              inputmode="decimal"
+            />
+            <p class="form-hint">
+              A teljes tétel ára, nem egységár. A 0 azt jelenti: nincs ár megadva.
+            </p>
+          </div>
+
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-modal" class="btn btn-secondary">
+              Mégse
+            </button>
+            <button type="submit" id="btn-save-item" class="btn btn-primary">
+              Hozzáadás
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MEGERŐSÍTŐ / SZÖVEGBEKÉRŐ MODÁL -->
+    <div
+      id="confirm-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      hidden
+    >
+      <div class="modal-panel modal-panel--compact">
+        <div class="modal-header">
+          <div>
+            <h2 id="confirm-modal-title" class="modal-title">Megerősítés</h2>
+          </div>
+          <button
+            type="button"
+            id="btn-close-confirm-modal"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="confirm-form" class="modal-form" novalidate>
+          <p id="confirm-modal-message" class="confirm-message"></p>
+          <div id="confirm-input-wrap" class="form-field" hidden>
+            <label for="confirm-modal-input" id="confirm-modal-input-label" class="form-label">
+              Név
+            </label>
+            <input
+              type="text"
+              id="confirm-modal-input"
+              class="form-input"
+              maxlength="120"
+              autocomplete="off"
+            />
+          </div>
+          <p id="confirm-modal-error" class="form-error" role="alert" hidden></p>
+
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-confirm" class="btn btn-secondary">
+              Mégse
+            </button>
+            <button type="submit" id="btn-submit-confirm" class="btn btn-primary">
+              Rendben
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ÜZLET MODÁL -->
+    <div
+      id="store-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="store-modal-title"
+      hidden
+    >
+      <div class="modal-panel modal-panel--compact">
+        <div class="modal-header">
+          <div>
+            <h2 id="store-modal-title" class="modal-title">Új üzlet</h2>
+          </div>
+          <button
+            type="button"
+            id="btn-close-store-modal"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="store-form" class="modal-form" novalidate>
+          <input type="hidden" id="store-id" />
+          <div class="form-field">
+            <label for="store-name" class="form-label">Üzlet neve *</label>
+            <input
+              type="text"
+              id="store-name"
+              class="form-input"
+              placeholder="pl. Lidl, Aldi, Spar"
+              maxlength="80"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-field">
+            <label for="store-color" class="form-label">Színjelölés</label>
+            <div class="color-picker-row">
+              <input
+                type="color"
+                id="store-color"
+                class="color-input"
+                value="#38bdf8"
+              />
+              <div id="store-color-swatches" class="color-swatches" aria-label="Gyors színek"></div>
+            </div>
+          </div>
+          <p id="store-form-error" class="form-error" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-store" class="btn btn-secondary">
+              Mégse
+            </button>
+            <button type="submit" id="btn-save-store" class="btn btn-primary">
+              Mentés
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TÉTELTÖRZS MODÁL -->
+    <div
+      id="catalog-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="catalog-modal-title"
+      hidden
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div>
+            <h2 id="catalog-modal-title" class="modal-title">Tételtörzs bejegyzés</h2>
+          </div>
+          <button
+            type="button"
+            id="btn-close-catalog-modal"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="catalog-form" class="modal-form" novalidate>
+          <input type="hidden" id="catalog-id" />
+          <div class="form-field">
+            <label for="catalog-name" class="form-label">Termék neve *</label>
+            <input
+              type="text"
+              id="catalog-name"
+              class="form-input"
+              maxlength="120"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="catalog-category" class="form-label">Alapértelmezett kategória</label>
+              <select id="catalog-category" class="form-select"></select>
+            </div>
+            <div class="form-field">
+              <label for="catalog-unit" class="form-label">Alapértelmezett mértékegység</label>
+              <select id="catalog-unit" class="form-select"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="catalog-store" class="form-label">Alapértelmezett üzlet</label>
+              <select id="catalog-store" class="form-select"></select>
+            </div>
+            <div class="form-field">
+              <label for="catalog-price" class="form-label">Legutóbbi ár (Ft)</label>
+              <input
+                type="number"
+                id="catalog-price"
+                class="form-input"
+                min="0"
+                step="any"
+                placeholder="0"
+                inputmode="decimal"
+              />
+            </div>
+          </div>
+          <p id="catalog-form-error" class="form-error" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-catalog" class="btn btn-secondary">
+              Mégse
+            </button>
+            <button type="submit" id="btn-save-catalog" class="btn btn-primary">
+              Mentés
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TÉTELTÖRZS ÖSSZEVONÁS MODÁL -->
+    <div
+      id="merge-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="merge-modal-title"
+      hidden
+    >
+      <div class="modal-panel modal-panel--compact">
+        <div class="modal-header">
+          <div>
+            <h2 id="merge-modal-title" class="modal-title">Tételtörzs összevonása</h2>
+            <p class="modal-subtitle">
+              A forrás bejegyzés beleolvad a cél bejegyzésbe (használati számai összeadódnak).
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-close-merge-modal"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="merge-form" class="modal-form" novalidate>
+          <div class="form-field">
+            <label for="merge-source" class="form-label">Forrás bejegyzés (törlődik)</label>
+            <select id="merge-source" class="form-select"></select>
+          </div>
+          <div class="form-field">
+            <label for="merge-target" class="form-label">Cél bejegyzés (megmarad)</label>
+            <select id="merge-target" class="form-select"></select>
+          </div>
+          <div class="form-field">
+            <label for="merge-name" class="form-label">Megmaradó név</label>
+            <input
+              type="text"
+              id="merge-name"
+              class="form-input"
+              maxlength="120"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <p id="merge-form-error" class="form-error" role="alert" hidden></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-merge" class="btn btn-secondary">
+              Mégse
+            </button>
+            <button type="submit" id="btn-submit-merge" class="btn btn-primary">
+              Összevonás
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- LEBEGŐ AI ASSZISZTENS -->
+    <div id="ai-root" class="ai-root">
+      <button
+        type="button"
+        id="ai-fab"
+        class="ai-fab"
+        aria-label="AI asszisztens megnyitása"
+        aria-expanded="false"
+        aria-controls="ai-panel"
+        title="AI asszisztens (húzható)"
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" />
+          <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />
+        </svg>
+        <span id="ai-fab-status" class="ai-fab-status is-warn" aria-hidden="true"></span>
+      </button>
+
+      <section
+        id="ai-panel"
+        class="ai-panel"
+        role="dialog"
+        aria-label="AI asszisztens"
+        hidden
+      >
+        <header class="ai-panel-header">
+          <div class="ai-header-info">
+            <div class="ai-header-title-row">
+              <span id="ai-assistant-name" class="ai-assistant-name">Bevásárló Asszisztens</span>
+            </div>
+            <span id="ai-model-badge" class="ai-model-badge">Nincs modell</span>
+          </div>
+
+          <div class="ai-header-actions">
+            <button
+              type="button"
+              id="ai-btn-settings"
+              class="icon-btn ai-icon-btn"
+              title="Beállítások"
+              aria-label="AI beállítások"
+              aria-pressed="false"
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="ai-btn-new-chat"
+              class="icon-btn ai-icon-btn"
+              title="Új beszélgetés"
+              aria-label="Új beszélgetés indítása"
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14" />
+                <path d="M5 12h14" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="ai-btn-close"
+              class="icon-btn ai-icon-btn"
+              title="Bezárás"
+              aria-label="AI ablak bezárása"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- CHAT NÉZET -->
+        <div id="ai-view-chat" class="ai-view-chat">
+          <div id="ai-messages" class="ai-messages" aria-live="polite"></div>
+
+          <div class="ai-composer-wrap">
+            <div id="ai-inline-notice" class="ai-inline-notice" role="status" hidden></div>
+            <div id="ai-attachments" class="ai-attachments" hidden></div>
+
+            <div class="ai-composer">
+              <input
+                type="file"
+                id="ai-file-input"
+                multiple
+                accept=".txt,.csv,.md,.json,.pdf,image/png,image/jpeg,image/webp,image/gif"
+                hidden
+              />
+              <button
+                type="button"
+                id="ai-btn-attach"
+                class="icon-btn ai-tool-btn"
+                title="Fájl csatolása (szöveg, kép, PDF)"
+                aria-label="Fájl csatolása"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                id="ai-btn-mic"
+                class="icon-btn ai-tool-btn"
+                title="Diktálás (magyar)"
+                aria-label="Diktálás indítása"
+                aria-pressed="false"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+              </button>
+
+              <textarea
+                id="ai-input"
+                class="ai-input"
+                rows="1"
+                placeholder="Írj üzenetet... (Enter küld, Shift+Enter új sor)"
+                aria-label="Üzenet az AI asszisztensnek"
+              ></textarea>
+
+              <button
+                type="button"
+                id="ai-btn-send"
+                class="ai-send-btn"
+                title="Küldés"
+                aria-label="Üzenet küldése"
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m22 2-7 20-4-9-9-4Z" />
+                  <path d="M22 2 11 13" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BEÁLLÍTÁSOK NÉZET -->
+        <div id="ai-view-settings" class="ai-view-settings" hidden>
+          <form id="ai-settings-form" class="ai-settings-form" novalidate>
+            <div class="form-field">
+              <label for="ai-setting-base-url" class="form-label">Végpont URL (OpenAI-kompatibilis)</label>
+              <input
+                type="url"
+                id="ai-setting-base-url"
+                class="form-input"
+                placeholder="https://api.openai.com/v1 vagy http://127.0.0.1:11434/v1"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="ai-setting-api-key" class="form-label">API kulcs</label>
+              <input
+                type="password"
+                id="ai-setting-api-key"
+                class="form-input"
+                placeholder="Hagyd üresen a jelenlegi megtartásához"
+                autocomplete="new-password"
+              />
+              <div id="ai-key-status" class="ai-key-status" hidden>
+                <span id="ai-key-status-text"></span>
+                <button type="button" id="ai-btn-clear-key" class="ai-link-danger">
+                  Kulcs törlése
+                </button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <div class="ai-models-header">
+                <label for="ai-model-select" class="form-label">Modell</label>
+                <button
+                  type="button"
+                  id="ai-btn-fetch-models"
+                  class="btn btn-secondary ai-btn-compact"
+                >
+                  Modellek lekérdezése
+                </button>
+              </div>
+              <select id="ai-model-select" class="form-select">
+                <option value="">Válassz a lekérdezett modellek közül...</option>
+              </select>
+              <input
+                type="text"
+                id="ai-setting-model"
+                class="form-input ai-model-manual"
+                placeholder="Vagy írd be kézzel a modell ID-t (pl. gpt-4o-mini)"
+                autocomplete="off"
+              />
+              <p id="ai-models-feedback" class="ai-field-feedback"></p>
+            </div>
+
+            <div class="form-field">
+              <label for="ai-setting-name" class="form-label">Asszisztens neve</label>
+              <input
+                type="text"
+                id="ai-setting-name"
+                class="form-input"
+                maxlength="60"
+                placeholder="Bevásárló Asszisztens"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="ai-setting-preset" class="form-label">Rendszerprompt sablon</label>
+              <select id="ai-setting-preset" class="form-select">
+                <option value="">Egyéni / sablon választása...</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="ai-setting-prompt" class="form-label">Rendszerszintű utasítás (System prompt)</label>
+              <textarea
+                id="ai-setting-prompt"
+                class="form-input ai-prompt-textarea"
+                rows="5"
+                placeholder="Pl. Válaszolj tömören magyarul és segíts a bevásárlólisták kezelésében."
+              ></textarea>
+            </div>
+
+            <div id="ai-settings-feedback" class="ai-settings-feedback" role="status" hidden></div>
+
+            <div class="ai-settings-actions">
+              <button type="button" id="ai-btn-back-to-chat" class="btn btn-secondary">
+                Vissza a chatbe
+              </button>
+              <button type="submit" id="ai-btn-save-settings" class="btn btn-primary">
+                Mentés
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <script src="./js/data.js" defer></script>
+    <script src="./js/ui.js" defer></script>
+    <script src="./js/pwa.js" defer></script>
+    <script src="./js/ai.js" defer></script>
+  </body>
+</html>

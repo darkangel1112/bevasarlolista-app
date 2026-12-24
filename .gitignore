@@ -1,0 +1,21 @@
+# SQLite adatbázis és ideiglenes fájlok (első indításkor automatikusan létrejönnek)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite
+data/*.sqlite3
+
+# Környezeti változók / titkos kulcsok
+.env
+.env.*
+!.env.example
+
+# Python gyorsítótár
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Operációs rendszer / szerkesztő fájlok
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Bevásárlólista ikon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1222" />
+      <stop offset="55%" stop-color="#0d172c" />
+      <stop offset="100%" stop-color="#070b14" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="22%" r="60%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#3b82f6" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="55%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    <linearGradient id="bagBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14223d" />
+      <stop offset="100%" stop-color="#0c1528" />
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glow)" />
+  <rect x="10" y="10" width="492" height="492" rx="104" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="4" />
+
+  <!-- Bag handle -->
+  <path d="M188 182 V146 C188 106 218 76 256 76 C294 76 324 106 324 146 V182"
+        fill="none" stroke="url(#accent)" stroke-width="26" stroke-linecap="round" />
+
+  <!-- Bag body -->
+  <rect x="116" y="168" width="280" height="264" rx="44" fill="url(#bagBody)" stroke="url(#accent)" stroke-width="14" />
+
+  <!-- Handle attachment dots -->
+  <circle cx="188" cy="206" r="10" fill="#22d3ee" opacity="0.9" />
+  <circle cx="324" cy="206" r="10" fill="#2dd4bf" opacity="0.9" />
+
+  <!-- Checklist rows -->
+  <!-- Row 1: checked -->
+  <path d="M174 268 L190 284 L218 254" fill="none" stroke="#2dd4bf" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="242" y1="270" x2="340" y2="270" stroke="#e2e8f0" stroke-width="16" stroke-linecap="round" />
+
+  <!-- Row 2: checked -->
+  <path d="M174 328 L190 344 L218 314" fill="none" stroke="#22d3ee" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="242" y1="330" x2="318" y2="330" stroke="#94a3b8" stroke-width="16" stroke-linecap="round" />
+
+  <!-- Row 3: pending -->
+  <circle cx="192" cy="388" r="13" fill="none" stroke="#3b82f6" stroke-width="12" />
+  <line x1="242" y1="388" x2="300" y2="388" stroke="#64748b" stroke-width="16" stroke-linecap="round" />
+</svg>
