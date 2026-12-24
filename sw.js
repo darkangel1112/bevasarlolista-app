@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bevasarlolista-cache-v16';
+const CACHE_NAME = 'bevasarlolista-cache-v18';
 
 const APP_SHELL = [
   './',

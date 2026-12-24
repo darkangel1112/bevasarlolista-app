@@ -65,7 +65,7 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
 DEFAULT_DB_PATH = BASE_DIR / "data" / "bevasarlolista.db"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_COPYRIGHT = "© 2026 darkangel1112 • MIT"
 GITHUB_REPO = "darkangel1112/bevasarlolista-app"
 
@@ -850,6 +850,51 @@ class Database:
             "copyright": APP_COPYRIGHT,
             "mcpEnabled": is_mcp_enabled(),
             "mcpAllowPublic": is_mcp_allow_public(),
+        }
+
+    def get_revision(self) -> dict[str, Any]:
+        with self.lock:
+            lists_row = self.conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(MAX(updated_at), '') AS max_u, COALESCE(SUM(rowid), 0) AS sum_r, COALESCE(SUM(archived), 0) AS sum_a FROM lists"
+            ).fetchone()
+            items_row = self.conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(MAX(updated_at), '') AS max_u, COALESCE(SUM(rowid), 0) AS sum_r, COALESCE(SUM(purchased), 0) AS sum_p FROM items"
+            ).fetchone()
+            stores_row = self.conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(MAX(updated_at), '') AS max_u, COALESCE(SUM(rowid), 0) AS sum_r FROM stores"
+            ).fetchone()
+            catalog_row = self.conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(MAX(updated_at), '') AS max_u, COALESCE(SUM(rowid), 0) AS sum_r FROM catalog"
+            ).fetchone()
+
+        counts = {
+            "lists": int(lists_row["cnt"]),
+            "items": int(items_row["cnt"]),
+            "stores": int(stores_row["cnt"]),
+            "catalog": int(catalog_row["cnt"]),
+        }
+        updated_candidates = [
+            str(lists_row["max_u"] or ""),
+            str(items_row["max_u"] or ""),
+            str(stores_row["max_u"] or ""),
+            str(catalog_row["max_u"] or ""),
+        ]
+        latest_updated_at = max(updated_candidates) if any(updated_candidates) else ""
+
+        fingerprint = "|".join(
+            [
+                f"L:{lists_row['cnt']}:{lists_row['max_u']}:{lists_row['sum_r']}:{lists_row['sum_a']}",
+                f"I:{items_row['cnt']}:{items_row['max_u']}:{items_row['sum_r']}:{items_row['sum_p']}",
+                f"S:{stores_row['cnt']}:{stores_row['max_u']}:{stores_row['sum_r']}",
+                f"C:{catalog_row['cnt']}:{catalog_row['max_u']}:{catalog_row['sum_r']}",
+            ]
+        )
+        revision = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
+        return {
+            "ok": True,
+            "revision": revision,
+            "updatedAt": latest_updated_at,
+            "counts": counts,
         }
 
     # ------------------------------------------------------------------
@@ -5583,6 +5628,10 @@ class BevasarlolistaHandler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path == "/api/health":
                 self._send_json(HTTPStatus.OK, self.db.get_health())
+                return
+
+            if method == "GET" and path == "/api/revision":
+                self._send_json(HTTPStatus.OK, self.db.get_revision())
                 return
 
             if method == "GET" and path == "/api/version":

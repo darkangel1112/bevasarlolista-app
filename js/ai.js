@@ -99,10 +99,12 @@
   }
 
   function getSafeInsets() {
+    var isMobile = window.innerWidth <= 768;
+    var bottomBase = isMobile ? 80 : FAB_MARGIN_PX;
     return {
       top: FAB_MARGIN_PX + readCssPxVar('--safe-top'),
       right: FAB_MARGIN_PX + readCssPxVar('--safe-right'),
-      bottom: FAB_MARGIN_PX + readCssPxVar('--safe-bottom'),
+      bottom: bottomBase + readCssPxVar('--safe-bottom'),
       left: FAB_MARGIN_PX + readCssPxVar('--safe-left')
     };
   }
@@ -336,8 +338,9 @@
     ) {
       applyFabPosition(saved.left, saved.top, false);
     } else {
+      var insets = getSafeInsets();
       var defaultLeft = window.innerWidth - 56 - 20;
-      var defaultTop = window.innerHeight - 56 - 20;
+      var defaultTop = window.innerHeight - 56 - (window.innerWidth <= 768 ? insets.bottom : 20);
       applyFabPosition(defaultLeft, defaultTop, false);
     }
   }

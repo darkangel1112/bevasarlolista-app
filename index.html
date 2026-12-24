@@ -350,7 +350,7 @@
 
         <footer class="sidebar-footer" aria-label="Verzió és frissítés" data-i18n-aria-label="version.footerAriaLabel">
           <div class="sidebar-footer-meta">
-            <span id="sidebar-version-text" class="app-version-text">v1.0.0 • © 2026 darkangel1112 • MIT</span>
+            <span id="sidebar-version-text" class="app-version-text">v1.1.0 • © 2026 darkangel1112 • MIT</span>
           </div>
           <button
             type="button"
@@ -586,6 +586,13 @@
             aria-labelledby="list-heading"
             hidden
           >
+            <div id="mobile-list-stats" class="mobile-list-stats" aria-live="polite">
+              <span id="mobile-stat-remaining" class="mobile-stat-remaining">0 hátralévő</span>
+              <strong id="mobile-stat-total" class="mobile-stat-total">0 Ft</strong>
+            </div>
+
+            <div id="mobile-list-filters" class="mobile-list-filters" role="region" aria-label="Gyors szűrők" data-i18n-aria-label="filter.statusAriaLabel"></div>
+
             <section class="stats-grid" aria-label="Összesítők" data-i18n-aria-label="list.statsAriaLabel">
               <article class="stat-card">
                 <div class="stat-card-top">
@@ -670,11 +677,21 @@
 
                 <div class="list-toolbar-actions">
                   <div
-                    class="segmented-control segmented-control--compact"
+                    class="segmented-control segmented-control--compact group-mode-control"
                     role="group"
                     aria-label="Csoportosítás"
                     data-i18n-aria-label="list.groupAriaLabel"
                   >
+                    <button
+                      type="button"
+                      id="group-by-store-category"
+                      class="segmented-btn"
+                      data-group-mode="store_category"
+                      aria-pressed="false"
+                      data-i18n="list.groupStoreCategory"
+                    >
+                      Üzlet + kategória
+                    </button>
                     <button
                       type="button"
                       id="group-by-category"
@@ -683,17 +700,17 @@
                       aria-pressed="true"
                       data-i18n="list.groupCategory"
                     >
-                      Kategória
+                      Csak kategória
                     </button>
                     <button
                       type="button"
-                      id="group-by-store"
+                      id="group-by-created"
                       class="segmented-btn"
-                      data-group-mode="store"
+                      data-group-mode="created"
                       aria-pressed="false"
-                      data-i18n="list.groupStore"
+                      data-i18n="list.groupCreated"
                     >
-                      Üzlet
+                      Felvétel sorrendje
                     </button>
                   </div>
 
@@ -1996,7 +2013,7 @@
         </p>
 
         <div class="modal-actions help-footer help-footer--split">
-          <span id="help-version-text" class="app-version-text">v1.0.0 • © 2026 darkangel1112 • MIT</span>
+          <span id="help-version-text" class="app-version-text">v1.1.0 • © 2026 darkangel1112 • MIT</span>
           <button type="button" id="btn-close-help-footer" class="btn btn-primary" data-i18n="help.closeBtn">
             Rendben, bezárás
           </button>
@@ -2034,9 +2051,9 @@
         </div>
 
         <div class="app-update-versions">
-          <span id="app-update-current" class="mcp-badge mcp-badge--neutral">v1.0.0</span>
+          <span id="app-update-current" class="mcp-badge mcp-badge--neutral">v1.1.0</span>
           <span class="app-update-arrow" aria-hidden="true">→</span>
-          <span id="app-update-latest" class="mcp-badge mcp-badge--ok">v1.0.0</span>
+          <span id="app-update-latest" class="mcp-badge mcp-badge--ok">v1.1.0</span>
           <a
             id="app-update-release-link"
             class="app-update-link"
@@ -2102,6 +2119,210 @@
             Frissítés most
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- MOBIL ALSÓ NAVIGÁCIÓS SÁV -->
+    <nav
+      id="mobile-bottom-nav"
+      class="mobile-bottom-nav"
+      aria-label="Mobil navigáció"
+      data-i18n-aria-label="mobileNav.ariaLabel"
+    >
+      <button
+        type="button"
+        id="mobile-nav-overview"
+        class="mobile-nav-btn is-active"
+        data-mobile-nav="overview"
+        aria-current="page"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+        </svg>
+        <span data-i18n="mobileNav.lists">Listák</span>
+      </button>
+
+      <button
+        type="button"
+        id="mobile-nav-catalog"
+        class="mobile-nav-btn"
+        data-mobile-nav="catalog"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+        </svg>
+        <span data-i18n="mobileNav.catalog">Tételtörzs</span>
+      </button>
+
+      <button
+        type="button"
+        id="mobile-nav-stores"
+        class="mobile-nav-btn"
+        data-mobile-nav="stores"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+          <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+          <path d="M2 7h20" />
+        </svg>
+        <span data-i18n="mobileNav.stores">Üzletek</span>
+      </button>
+
+      <button
+        type="button"
+        id="mobile-nav-settings"
+        class="mobile-nav-btn"
+        data-mobile-nav="settings"
+        aria-haspopup="dialog"
+        aria-controls="mobile-settings-sheet"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span data-i18n="mobileNav.settings">Beállítások</span>
+      </button>
+    </nav>
+
+    <!-- MOBIL BEÁLLÍTÁSOK FIÓK -->
+    <div
+      id="mobile-settings-sheet"
+      class="mobile-sheet-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mobile-settings-title"
+      hidden
+    >
+      <div class="mobile-sheet-panel">
+        <div class="mobile-sheet-handle" aria-hidden="true"></div>
+        <div class="mobile-sheet-header">
+          <div>
+            <h2 id="mobile-settings-title" class="mobile-sheet-title" data-i18n="mobileSettings.title">Beállítások</h2>
+            <p class="mobile-sheet-subtitle" data-i18n="mobileSettings.subtitle">Nyelv, szinkron, telepítés és eszközök</p>
+          </div>
+          <button
+            type="button"
+            id="btn-close-mobile-settings"
+            class="icon-btn"
+            aria-label="Beállítások bezárása"
+            data-i18n-aria-label="mobileSettings.closeAria"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mobile-sheet-body">
+          <div class="mobile-sheet-card">
+            <h3 class="sidebar-heading" data-i18n="locale.heading">Nyelv és pénznem</h3>
+            <div class="locale-controls">
+              <div class="locale-lang-switch" role="group" aria-label="Felület nyelve" data-i18n-aria-label="locale.langAriaLabel">
+                <button type="button" class="locale-lang-btn is-active" data-lang-choice="hu" aria-pressed="true">HU</button>
+                <button type="button" class="locale-lang-btn" data-lang-choice="en" aria-pressed="false">EN</button>
+              </div>
+              <select id="mobile-currency-select" class="form-select locale-currency-select" aria-label="Pénznem kiválasztása" data-i18n-aria-label="locale.currencyAriaLabel">
+                <option value="HUF">HUF</option>
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+                <option value="GBP">GBP</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mobile-sheet-card">
+            <h3 class="sidebar-heading" data-i18n="mobileSettings.syncHeading">Szinkronizálás</h3>
+            <button type="button" id="mobile-sync-status-badge" class="sync-status-badge is-idle" aria-live="polite">
+              <span class="sync-status-main">
+                <span class="sync-status-dot" aria-hidden="true"></span>
+                <span id="mobile-sync-status-text" class="sync-status-text" data-i18n="sync.localMode">Helyi mód</span>
+              </span>
+              <svg class="sync-status-refresh" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 16h5v5" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="mobile-sheet-card">
+            <div class="pwa-box-header">
+              <h3 class="sidebar-heading" data-i18n="pwa.heading">Alkalmazás</h3>
+              <span id="mobile-pwa-status-badge" class="pwa-badge" data-i18n="pwa.badgeWeb">Web</span>
+            </div>
+            <p id="mobile-pwa-install-note" class="pwa-note" data-i18n="pwa.note">
+              Telepíthető a telefonodra vagy számítógépedre offline eléréshez.
+            </p>
+            <button type="button" id="mobile-btn-install-pwa" class="btn btn-secondary btn-block" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span data-i18n="pwa.installBtn">Alkalmazás telepítése</span>
+            </button>
+          </div>
+
+          <div class="mobile-sheet-actions">
+            <button type="button" id="mobile-btn-open-mcp" class="mobile-sheet-link-btn">
+              <span class="mobile-sheet-link-main">
+                <strong data-i18n="mobileSettings.mcpBtn">MCP elérés</strong>
+                <span data-i18n="mobileSettings.mcpDesc">Tokenek és külső asszisztens napló</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" id="mobile-btn-open-help" class="mobile-sheet-link-btn">
+              <span class="mobile-sheet-link-main">
+                <strong data-i18n="mobileSettings.helpBtn">Súgó és útmutató</strong>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <div class="mobile-sheet-card mobile-sheet-version">
+            <span id="mobile-version-text" class="app-version-text">v1.1.0 • © 2026 darkangel1112 • MIT</span>
+            <button type="button" id="mobile-btn-check-update" class="btn btn-secondary btn-block" data-i18n="version.checkBtn">
+              Frissítés ellenőrzése
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBIL MŰVELETEK (⋯) FIÓK -->
+    <div
+      id="mobile-action-sheet"
+      class="mobile-sheet-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mobile-action-sheet-title"
+      hidden
+    >
+      <div class="mobile-sheet-panel mobile-sheet-panel--compact">
+        <div class="mobile-sheet-handle" aria-hidden="true"></div>
+        <div class="mobile-sheet-header">
+          <h2 id="mobile-action-sheet-title" class="mobile-sheet-title">Műveletek</h2>
+          <button
+            type="button"
+            id="btn-close-action-sheet"
+            class="icon-btn"
+            aria-label="Ablak bezárása"
+            data-i18n-aria-label="action.closeWindow"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="mobile-action-sheet-list" class="mobile-action-list"></div>
       </div>
     </div>
 

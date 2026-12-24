@@ -4,6 +4,9 @@
   const installBtn = document.getElementById('btn-install-pwa');
   const installNote = document.getElementById('pwa-install-note');
   const statusBadge = document.getElementById('pwa-status-badge');
+  const mobileInstallBtn = document.getElementById('mobile-btn-install-pwa');
+  const mobileInstallNote = document.getElementById('mobile-pwa-install-note');
+  const mobileStatusBadge = document.getElementById('mobile-pwa-status-badge');
   const updateBanner = document.getElementById('sw-update-banner');
   const updateBtn = document.getElementById('btn-sw-update');
 
@@ -46,6 +49,14 @@
         'Firefox: a böngésző menüjéből add hozzá a kezdőképernyőhöz vagy a könyvjelzőkhöz.'
       );
     }
+    const isDesktopChromeEdge =
+      /(Chrome|Edg)\//i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    if (isDesktopChromeEdge) {
+      return tr(
+        'pwa.hintDesktop',
+        'Chrome / Edge: kattints a címsor jobb oldalán lévő telepítés ikonra, vagy a böngésző menüjében válaszd a „Telepítés” opciót.'
+      );
+    }
     return tr(
       'pwa.hintGeneric',
       'A böngésző menüjében válaszd a „Telepítés” vagy „Hozzáadás a kezdőképernyőhöz” lehetőséget.'
@@ -61,13 +72,16 @@
         : tr('update.btn', 'Frissítés');
     }
 
-    if (!installBtn || !installNote || !statusBadge) return;
+    const targets = [
+      { btn: installBtn, note: installNote, badge: statusBadge },
+      { btn: mobileInstallBtn, note: mobileInstallNote, badge: mobileStatusBadge }
+    ].filter((item) => item.btn && item.note && item.badge);
+
+    if (targets.length === 0) return;
 
     if (justInstalled || isStandalone()) {
-      installBtn.hidden = true;
-      statusBadge.textContent = tr('pwa.badgeInstalled', 'Telepítve');
-      statusBadge.classList.add('is-installed');
-      installNote.textContent = justInstalled
+      const badgeText = tr('pwa.badgeInstalled', 'Telepítve');
+      const noteText = justInstalled
         ? tr(
             'pwa.noteJustInstalled',
             'Sikeresen telepítve! Most már a kezdőképernyőről is megnyithatod.'
@@ -76,22 +90,36 @@
             'pwa.noteInstalled',
             'Az alkalmazás telepített, önálló módban fut és offline is elérhető.'
           );
+      targets.forEach(({ btn, note, badge }) => {
+        btn.hidden = true;
+        badge.textContent = badgeText;
+        badge.classList.add('is-installed');
+        note.textContent = noteText;
+      });
       return;
     }
 
-    statusBadge.classList.remove('is-installed');
-
     if (deferredPrompt) {
-      statusBadge.textContent = tr('pwa.badgeInstallable', 'Telepíthető');
-      installBtn.hidden = false;
-      installNote.textContent = tr(
+      const badgeText = tr('pwa.badgeInstallable', 'Telepíthető');
+      const noteText = tr(
         'pwa.noteInstallable',
         'Telepítsd egy koppintással a gyorsabb és offline eléréshez.'
       );
+      targets.forEach(({ btn, note, badge }) => {
+        badge.classList.remove('is-installed');
+        badge.textContent = badgeText;
+        btn.hidden = false;
+        note.textContent = noteText;
+      });
     } else {
-      statusBadge.textContent = tr('pwa.badgeWeb', 'Web');
-      installBtn.hidden = true;
-      installNote.textContent = getManualInstallHint();
+      const badgeText = tr('pwa.badgeWeb', 'Web');
+      const hintText = getManualInstallHint();
+      targets.forEach(({ btn, note, badge }) => {
+        badge.classList.remove('is-installed');
+        badge.textContent = badgeText;
+        btn.hidden = true;
+        note.textContent = hintText;
+      });
     }
   }
 
@@ -115,17 +143,22 @@
       updateInstallUI();
     });
 
+    const onInstallClick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } finally {
+        deferredPrompt = null;
+        updateInstallUI();
+      }
+    };
+
     if (installBtn) {
-      installBtn.addEventListener('click', async () => {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        try {
-          await deferredPrompt.userChoice;
-        } finally {
-          deferredPrompt = null;
-          updateInstallUI();
-        }
-      });
+      installBtn.addEventListener('click', onInstallClick);
+    }
+    if (mobileInstallBtn) {
+      mobileInstallBtn.addEventListener('click', onInstallClick);
     }
 
     if (updateBtn) {

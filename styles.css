@@ -3695,3 +3695,812 @@ select:focus-visible {
     flex-shrink: 0;
   }
 }
+
+/* ---------- v1.1.0 Newly Added Highlight ---------- */
+
+@keyframes newly-added-pulse {
+  0% {
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.72), 0 0 18px rgba(34, 211, 238, 0.28);
+    background-color: rgba(34, 211, 238, 0.14);
+  }
+  70% {
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.28), 0 0 10px rgba(34, 211, 238, 0.12);
+    background-color: rgba(34, 211, 238, 0.06);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+.is-newly-added {
+  border-color: rgba(34, 211, 238, 0.6) !important;
+  animation: newly-added-pulse 2.8s ease-out 1;
+}
+
+/* ---------- v1.1.0 Desktop Defaults (hide mobile-only UI) ---------- */
+
+#mobile-bottom-nav,
+.mobile-list-stats,
+.mobile-list-filters,
+.item-qty-inline,
+.item-row-right,
+.item-more-btn,
+.list-card-more-btn,
+.list-card-compact-meta {
+  display: none;
+}
+
+.list-card-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ---------- v1.1.0 Mobile Bottom Sheets ---------- */
+
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(2, 6, 15, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.mobile-sheet-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 16px calc(18px + var(--safe-bottom));
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(180deg, #111b30, #0b1120);
+  border-top: 1px solid rgba(56, 189, 248, 0.25);
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.62);
+  overflow-y: auto;
+}
+
+.mobile-sheet-panel--compact {
+  max-height: 60dvh;
+}
+
+.mobile-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  margin: 0 auto 2px;
+  flex-shrink: 0;
+}
+
+.mobile-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mobile-sheet-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-sheet-subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.mobile-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobile-sheet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--border-subtle);
+}
+
+.mobile-sheet-card .sidebar-heading {
+  padding: 0;
+}
+
+.mobile-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-sheet-link-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 14px;
+}
+
+.mobile-sheet-link-btn:active {
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.mobile-sheet-link-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobile-sheet-link-main span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mobile-sheet-version {
+  align-items: center;
+  text-align: center;
+}
+
+.mobile-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-action-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.mobile-action-btn:active {
+  background: rgba(34, 211, 238, 0.16);
+}
+
+.mobile-action-btn.is-danger {
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+/* ---------- v1.1.0 Compact Mobile Layout (<= 768px) ---------- */
+
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  .app-shell,
+  .main-area,
+  .content,
+  .view-section,
+  .list-section,
+  .grouped-items,
+  .group-section {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Oldalsáv elrejtve mobilon — nem tornyosul a lista fölé */
+  .sidebar {
+    display: none;
+  }
+
+  /* Kompakt felső sáv */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) 8px
+      calc(10px + var(--safe-left));
+    gap: 8px;
+    background: rgba(11, 17, 32, 0.94);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .topbar-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .topbar-nav-row {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .btn-back {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .topbar-title {
+    font-size: 17px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-subtitle {
+    display: none;
+  }
+
+  .topbar-actions {
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #btn-open-maintenance-top {
+    display: none !important;
+  }
+
+  .topbar-actions .search-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  .topbar-actions .search-input {
+    height: 40px;
+    font-size: 14px;
+    padding: 0 34px 0 34px;
+  }
+
+  .topbar-actions .btn-primary {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  /* Extra alsó hely az alsó navigáció + AI gomb miatt */
+  .content {
+    padding: 10px calc(10px + var(--safe-right)) calc(148px + var(--safe-bottom))
+      calc(10px + var(--safe-left));
+    gap: 10px;
+  }
+
+  .view-section {
+    gap: 10px;
+  }
+
+  /* Kompakt 1-soros összesítő mobilon (nagy stat kártyák helyett) */
+  #view-list .stats-grid {
+    display: none;
+  }
+
+  .mobile-list-stats {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobile-stat-remaining {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .mobile-stat-total {
+    color: var(--accent-cyan);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  /* Vízszintesen görgethető rövid szűrőchipek */
+  .mobile-list-filters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 1px 0 3px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-list-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: var(--radius-pill);
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .mobile-chip.is-active {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(34, 211, 238, 0.16));
+    border-color: rgba(34, 211, 238, 0.44);
+    color: var(--text-primary);
+  }
+
+  .mobile-chip-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border-subtle);
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
+
+  /* Lista toolbar + 3 módú csoportosító */
+  .list-toolbar {
+    gap: 8px;
+  }
+
+  .list-toolbar-title {
+    display: none;
+  }
+
+  .list-toolbar-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .group-mode-control {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .group-mode-control::-webkit-scrollbar {
+    display: none;
+  }
+
+  .group-mode-control .segmented-btn {
+    flex: 1 0 auto;
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  /* Csoport fejléc kompakt */
+  .grouped-items {
+    gap: 12px;
+  }
+
+  .group-section {
+    gap: 0;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: rgba(12, 19, 34, 0.9);
+    overflow: hidden;
+  }
+
+  .group-header {
+    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: rgba(15, 23, 42, 0.96);
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .group-header-title {
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group-header-meta {
+    font-size: 12px;
+    gap: 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Tömör tételsorok mobilon (48-56px, 8-10 látszik 390x844-en) */
+  .items-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .item-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    padding: 4px 4px 4px 6px;
+    min-height: 48px;
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+  }
+
+  .item-card:last-child {
+    border-bottom: none;
+  }
+
+  .item-card:hover {
+    background: rgba(34, 211, 238, 0.04);
+  }
+
+  .item-card.is-purchased {
+    background: rgba(7, 11, 20, 0.42);
+    border-color: rgba(148, 163, 184, 0.08);
+  }
+
+  .item-card-header {
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .item-toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    margin-top: 0;
+    border-radius: 12px;
+    border-width: 2px;
+    background: rgba(10, 16, 29, 0.92);
+  }
+
+  .item-main {
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .item-name {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.22;
+    color: #f8fafc;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .item-badges {
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .item-qty-inline {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .item-badges .store-badge {
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 12px;
+    color: var(--text-secondary);
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-badges .store-badge.is-any {
+    display: none;
+  }
+
+  /* Nincs ismétlődő kategória chip kategória/üzlet+kategória csoportosításnál */
+  #items-container[data-group-mode="category"] .item-category-chip,
+  #items-container[data-group-mode="store_category"] .item-category-chip {
+    display: none;
+  }
+
+  .item-badges .item-category-chip {
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 11.5px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  /* „Várakozik” chip rejtve mobilon */
+  .item-badges .status-badge--pending,
+  .item-badges .status-badge--purchased {
+    display: none;
+  }
+
+  /* Jobb oldal: ár (ha > 0) + kompakt ⋯ gomb */
+  .item-row-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .item-price-mobile {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .item-price-mobile.is-empty {
+    display: none;
+  }
+
+  .item-card.is-purchased .item-price-mobile {
+    color: var(--text-muted);
+  }
+
+  .item-more-btn,
+  .list-card-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 40px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 20px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .item-more-btn:active,
+  .list-card-more-btn:active {
+    background: rgba(148, 163, 184, 0.18);
+    color: var(--text-primary);
+  }
+
+  /* Eredeti nagy desktop meta és 3 gomb rejtve mobilon */
+  .item-meta,
+  .item-actions {
+    display: none;
+  }
+
+  /* Tömör listakártyák mobilon (overview) */
+  .lists-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .list-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .list-card-title {
+    font-size: 15.5px;
+    line-height: 1.25;
+  }
+
+  .list-card-compact-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .list-card-compact-count {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .list-card-compact-total {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+  }
+
+  .list-card-stats,
+  .list-card-total-row,
+  .list-card-dates,
+  .list-card-actions {
+    display: none;
+  }
+
+  .list-card--new {
+    min-height: 76px;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .list-card-new-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+
+  .list-card-new-desc {
+    display: none;
+  }
+
+  /* Rögzített alsó navigációs sáv */
+  #mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    min-height: 56px;
+    padding: 4px calc(6px + var(--safe-right)) calc(4px + var(--safe-bottom))
+      calc(6px + var(--safe-left));
+    background: rgba(9, 14, 26, 0.96);
+    border-top: 1px solid var(--border-subtle);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .mobile-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+    transition: color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .mobile-nav-btn.is-active {
+    color: var(--accent-cyan);
+    background: rgba(34, 211, 238, 0.1);
+  }
+
+  /* Lebegő AI/Ceres gomb az alsó navigáció fölött */
+  #ai-fab,
+  .ai-fab {
+    bottom: calc(80px + var(--safe-bottom));
+    right: calc(14px + var(--safe-right));
+  }
+
+  /* Karbantartás tabok és MCP táblázat mobilon */
+  .maintenance-tabs {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .maintenance-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mcp-log-table thead {
+    display: none;
+  }
+
+  .mcp-log-table,
+  .mcp-log-table tbody,
+  .mcp-log-table tr,
+  .mcp-log-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .mcp-log-table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .mcp-log-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: none;
+    white-space: normal;
+  }
+
+  .mcp-log-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+}
+
+/* ---------- v1.1.0 Extra Fine-Tuning (<= 480px) ---------- */
+
+@media (max-width: 480px) {
+  .topbar-title {
+    font-size: 16px;
+  }
+
+  .content {
+    padding-left: calc(8px + var(--safe-left));
+    padding-right: calc(8px + var(--safe-right));
+  }
+
+  .item-name {
+    font-size: 14.5px;
+  }
+
+  .group-mode-control .segmented-btn {
+    font-size: 11.5px;
+    padding: 0 8px;
+  }
+
+  .mobile-nav-btn {
+    font-size: 10.5px;
+  }
+}

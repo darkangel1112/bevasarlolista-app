@@ -42,6 +42,27 @@
       'sync.titleErrorGeneric': 'Hiba történt a szinkronizálás során. Kattints az újrapróbálkozáshoz',
       'sync.feedbackError': 'Szinkronizálási hiba: {error}',
       'sync.unknownError': 'ismeretlen hiba',
+      'sync.remoteUpdated': 'A lista frissült a szerverről.',
+      'sync.remoteAddedItems': '{count} új tétel érkezett a listára.',
+      'sync.remoteAddedLists': '{count} új lista érkezett.',
+      'sync.remoteAddedBoth': '{lists} új lista és {items} új tétel érkezett.',
+
+      // Mobile bottom nav & settings sheet
+      'mobileNav.ariaLabel': 'Mobil navigáció',
+      'mobileNav.lists': 'Listák',
+      'mobileNav.catalog': 'Tételtörzs',
+      'mobileNav.stores': 'Üzletek',
+      'mobileNav.settings': 'Beállítások',
+      'mobileSettings.title': 'Beállítások',
+      'mobileSettings.subtitle': 'Nyelv, szinkron, telepítés és eszközök',
+      'mobileSettings.closeAria': 'Beállítások bezárása',
+      'mobileSettings.syncHeading': 'Szinkronizálás',
+      'mobileSettings.mcpBtn': 'MCP elérés',
+      'mobileSettings.mcpDesc': 'Tokenek és külső asszisztens napló',
+      'mobileSettings.helpBtn': 'Súgó és útmutató',
+      'mobileSettings.versionHeading': 'Verzió',
+      'item.moreActionsAria': 'Tétel műveletei',
+      'list.moreActionsAria': 'Lista műveletei',
 
       // Locale / Currency box
       'locale.heading': 'Nyelv és pénznem',
@@ -93,6 +114,7 @@
       'pwa.noteJustInstalled': 'Sikeresen telepítve! Most már a kezdőképernyőről is megnyithatod.',
       'pwa.hintIOS': 'iOS Safari: koppints a Megosztás ikonra, majd válaszd a „Főképernyőhöz adás” opciót.',
       'pwa.hintFirefox': 'Firefox: a böngésző menüjéből add hozzá a kezdőképernyőhöz vagy a könyvjelzőkhöz.',
+      'pwa.hintDesktop': 'Chrome / Edge: kattints a címsor jobb oldalán lévő telepítés ikonra, vagy a böngésző menüjében válaszd a „Telepítés” opciót.',
       'pwa.hintGeneric': 'A böngésző menüjében válaszd a „Telepítés” vagy „Hozzáadás a kezdőképernyőhöz” lehetőséget.',
       'pwa.installBtn': 'Alkalmazás telepítése',
       'update.available': 'Új verzió érhető el az alkalmazáshoz.',
@@ -197,8 +219,11 @@
       'list.viewPurchased': 'Megvásárolt tételek',
       'list.resultCount': '{count} találat',
       'list.groupAriaLabel': 'Csoportosítás',
-      'list.groupCategory': 'Kategória',
+      'list.groupStoreCategory': 'Üzlet + kategória',
+      'list.groupCategory': 'Csak kategória',
+      'list.groupCreated': 'Felvétel sorrendje',
       'list.groupStore': 'Üzlet',
+      'list.sortLabel': 'Rendezés',
       'list.clearPurchased': 'Megvásároltak törlése',
       'list.groupRemaining': 'Hátralévő: {count} tétel',
       'list.noPrice': 'Nincs ár megadva',
@@ -506,9 +531,10 @@
         '<li><strong>Git védelem:</strong> a <code>.gitignore</code> kizárja a <code>data/*.db*</code> és <code>.env</code> fájlokat, így személyes adatok és kulcsok nem kerülnek fel GitHubra.</li>' +
         '</ul>',
       'help.sec8':
-        '<h3>Telepítés telefonra és offline használat (PWA)</h3>' +
+        '<h3>Telepítés telefonra, asztali gépre és offline használat (PWA)</h3>' +
         '<ul>' +
-        '<li><strong>Android (Chrome / Edge):</strong> nyisd meg az alkalmazás <strong>HTTPS</strong> címét, majd használd az oldalsávban megjelenő <em>Alkalmazás telepítése</em> gombot vagy a böngésző menüjének telepítés opcióját.</li>' +
+        '<li><strong>Asztali gép (Chrome / Edge):</strong> kattints a címsor jobb oldalán lévő <em>telepítés ikonra</em> (monitor/plusz ikon), vagy nyisd meg a böngésző menüjét (<code>⋮</code> / <code>⋯</code>) → <em>Bevásárlólista telepítése</em> / <em>Alkalmazások → Oldal telepítése alkalmazásként</em>.</li>' +
+        '<li><strong>Android (Chrome / Edge):</strong> nyisd meg az alkalmazás <strong>HTTPS</strong> címét, majd használd az <em>Alkalmazás telepítése</em> gombot (oldalsáv / mobilon Beállítások) vagy a böngésző menüjének telepítés opcióját.</li>' +
         '<li><strong>iPhone / iPad (Safari):</strong> nyisd meg a HTTPS címet Safariban → <em>Megosztás</em> ikon → <em>Főképernyőhöz adás</em>.</li>' +
         '<li><strong>HTTPS követelmény:</strong> a Service Worker, az offline indítás és a telepíthetőség szerveren <strong>HTTPS</strong> kapcsolatot igényel (<code>localhost</code> / <code>127.0.0.1</code> kivételével).</li>' +
         '<li><strong>Frissítések:</strong> új verzió esetén megjelenik a felső kék–cián sáv <em>Frissítés</em> gombbal.</li>' +
@@ -641,6 +667,27 @@
       'sync.titleErrorGeneric': 'An error occurred while syncing. Click to retry',
       'sync.feedbackError': 'Sync error: {error}',
       'sync.unknownError': 'unknown error',
+      'sync.remoteUpdated': 'List updated from server.',
+      'sync.remoteAddedItems': '{count} new item(s) added to the list.',
+      'sync.remoteAddedLists': '{count} new list(s) added.',
+      'sync.remoteAddedBoth': '{lists} new list(s) and {items} new item(s) added.',
+
+      // Mobile bottom nav & settings sheet
+      'mobileNav.ariaLabel': 'Mobile navigation',
+      'mobileNav.lists': 'Lists',
+      'mobileNav.catalog': 'Catalog',
+      'mobileNav.stores': 'Stores',
+      'mobileNav.settings': 'Settings',
+      'mobileSettings.title': 'Settings',
+      'mobileSettings.subtitle': 'Language, sync, install, and tools',
+      'mobileSettings.closeAria': 'Close settings',
+      'mobileSettings.syncHeading': 'Synchronization',
+      'mobileSettings.mcpBtn': 'MCP access',
+      'mobileSettings.mcpDesc': 'Tokens and external assistant log',
+      'mobileSettings.helpBtn': 'Help & Guide',
+      'mobileSettings.versionHeading': 'Version',
+      'item.moreActionsAria': 'Item actions',
+      'list.moreActionsAria': 'List actions',
 
       // Locale / Currency box
       'locale.heading': 'Language & currency',
@@ -692,6 +739,7 @@
       'pwa.noteJustInstalled': 'Successfully installed! You can now open it from your home screen.',
       'pwa.hintIOS': 'iOS Safari: tap the Share icon, then choose "Add to Home Screen".',
       'pwa.hintFirefox': 'Firefox: add this app to your home screen or bookmarks from the browser menu.',
+      'pwa.hintDesktop': 'Chrome / Edge: click the install icon on the right side of the address bar, or open the browser menu and choose "Install".',
       'pwa.hintGeneric': 'In your browser menu, choose "Install" or "Add to Home Screen".',
       'pwa.installBtn': 'Install app',
       'update.available': 'A new version of the app is available.',
@@ -796,8 +844,11 @@
       'list.viewPurchased': 'Purchased items',
       'list.resultCount': '{count} results',
       'list.groupAriaLabel': 'Group by',
-      'list.groupCategory': 'Category',
+      'list.groupStoreCategory': 'Store + category',
+      'list.groupCategory': 'Category only',
+      'list.groupCreated': 'Order added',
       'list.groupStore': 'Store',
+      'list.sortLabel': 'Sort',
       'list.clearPurchased': 'Clear purchased',
       'list.groupRemaining': 'Remaining: {count} items',
       'list.noPrice': 'No price set',
@@ -1105,9 +1156,10 @@
         '<li><strong>Git protection:</strong> <code>.gitignore</code> excludes <code>data/*.db*</code> and <code>.env</code> so personal data and keys never get pushed to GitHub.</li>' +
         '</ul>',
       'help.sec8':
-        '<h3>Mobile install & offline use (PWA)</h3>' +
+        '<h3>Mobile & desktop install, offline use (PWA)</h3>' +
         '<ul>' +
-        '<li><strong>Android (Chrome / Edge):</strong> open the app over <strong>HTTPS</strong>, then use the <em>Install app</em> button in the sidebar or your browser menu.</li>' +
+        '<li><strong>Desktop (Chrome / Edge):</strong> click the <em>install icon</em> on the right side of the address bar, or open the browser menu (<code>⋮</code> / <code>⋯</code>) → <em>Install Shopping List</em> / <em>Apps → Install this site as an app</em>.</li>' +
+        '<li><strong>Android (Chrome / Edge):</strong> open the app over <strong>HTTPS</strong>, then use the <em>Install app</em> button (sidebar / Settings on mobile) or your browser menu.</li>' +
         '<li><strong>iPhone / iPad (Safari):</strong> open the HTTPS URL in Safari → <em>Share</em> icon → <em>Add to Home Screen</em>.</li>' +
         '<li><strong>HTTPS requirement:</strong> Service Worker, offline startup, and installation require <strong>HTTPS</strong> (except <code>localhost</code> / <code>127.0.0.1</code>).</li>' +
         '<li><strong>Updates:</strong> when a new version is available, a blue–cyan banner appears at the top with an <em>Update</em> button.</li>' +

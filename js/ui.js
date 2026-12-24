@@ -63,6 +63,9 @@
     if (els.currencySelect && els.currencySelect.value !== currency) {
       els.currencySelect.value = currency;
     }
+    if (els.mobileCurrencySelect && els.mobileCurrencySelect.value !== currency) {
+      els.mobileCurrencySelect.value = currency;
+    }
     updateItemPriceLabel();
   }
 
@@ -80,6 +83,30 @@
   ];
 
   const UNDO_TIMEOUT_MS = 10000;
+  const SORT_MODE_KEY = 'bevasarlolista_sort_mode_v1';
+  const VALID_SORT_MODES = ['store_category', 'category', 'created'];
+  const REMOTE_REFRESH_INTERVAL_MS = 12000;
+  const NEWLY_ADDED_TTL_MS = 3000;
+
+  function loadInitialSortMode() {
+    try {
+      const saved = window.localStorage.getItem(SORT_MODE_KEY);
+      if (saved && VALID_SORT_MODES.includes(saved)) {
+        return saved;
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+    return window.innerWidth <= 768 ? 'store_category' : 'category';
+  }
+
+  function saveSortMode(mode) {
+    try {
+      window.localStorage.setItem(SORT_MODE_KEY, mode);
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
 
   const state = {
     view: 'overview', // 'overview' | 'list' | 'maintenance'
@@ -91,7 +118,7 @@
     category: 'all',
     storeId: 'all',
     query: '',
-    groupMode: 'category', // 'category' | 'store'
+    groupMode: loadInitialSortMode(), // 'store_category' | 'category' | 'created'
     catalogQuery: '',
     editingItemId: null,
     editingStoreId: null,
@@ -103,8 +130,18 @@
     confirmAllowEmpty: false,
     lastFocusedElement: null,
     suggestions: [],
-    activeSuggestionIndex: -1
+    activeSuggestionIndex: -1,
+    activeSheetOpen: false
   };
+
+  let pendingRemoteRefresh = false;
+  let remoteCheckInFlight = false;
+  let remoteRefreshTimer = null;
+  let pendingAddedItemIds = new Set();
+  let pendingAddedListIds = new Set();
+  const newlyAddedItemIds = new Set();
+  const newlyAddedListIds = new Set();
+  const newlyAddedTimers = new Map();
 
   const els = {
     // Sidebar / nav
@@ -160,6 +197,9 @@
     overviewEmptyDesc: document.getElementById('overview-empty-desc'),
 
     // List view
+    mobileStatRemaining: document.getElementById('mobile-stat-remaining'),
+    mobileStatTotal: document.getElementById('mobile-stat-total'),
+    mobileListFilters: document.getElementById('mobile-list-filters'),
     statPendingCount: document.getElementById('stat-pending-count'),
     statPendingHint: document.getElementById('stat-pending-hint'),
     statPurchasedCount: document.getElementById('stat-purchased-count'),
@@ -168,14 +208,37 @@
     statTotalHint: document.getElementById('stat-total-hint'),
     listHeading: document.getElementById('list-heading'),
     listCount: document.getElementById('list-count'),
+    groupByStoreCategory: document.getElementById('group-by-store-category'),
     groupByCategory: document.getElementById('group-by-category'),
-    groupByStore: document.getElementById('group-by-store'),
+    groupByCreated: document.getElementById('group-by-created'),
     btnClearPurchased: document.getElementById('btn-clear-purchased'),
     itemsContainer: document.getElementById('items-container'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
     emptyDescription: document.getElementById('empty-description'),
     btnEmptyAction: document.getElementById('btn-empty-action'),
+
+    // Mobile nav & sheets
+    mobileNavOverview: document.getElementById('mobile-nav-overview'),
+    mobileNavCatalog: document.getElementById('mobile-nav-catalog'),
+    mobileNavStores: document.getElementById('mobile-nav-stores'),
+    mobileNavSettings: document.getElementById('mobile-nav-settings'),
+    mobileSettingsSheet: document.getElementById('mobile-settings-sheet'),
+    btnCloseMobileSettings: document.getElementById('btn-close-mobile-settings'),
+    mobileCurrencySelect: document.getElementById('mobile-currency-select'),
+    mobileSyncStatusBadge: document.getElementById('mobile-sync-status-badge'),
+    mobileSyncStatusText: document.getElementById('mobile-sync-status-text'),
+    mobileBtnOpenMcp: document.getElementById('mobile-btn-open-mcp'),
+    mobileBtnOpenHelp: document.getElementById('mobile-btn-open-help'),
+    mobileVersionText: document.getElementById('mobile-version-text'),
+    mobileBtnCheckUpdate: document.getElementById('mobile-btn-check-update'),
+    mobileActionSheet: document.getElementById('mobile-action-sheet'),
+    mobileActionSheetTitle: document.getElementById('mobile-action-sheet-title'),
+    mobileActionSheetList: document.getElementById('mobile-action-sheet-list'),
+    btnCloseActionSheet: document.getElementById('btn-close-action-sheet'),
+    btnCheckUpdate: document.getElementById('btn-check-update'),
+    sidebarVersionText: document.getElementById('sidebar-version-text'),
+    appUpdateModal: document.getElementById('app-update-modal'),
 
     // Maintenance
     maintTabs: document.querySelectorAll('[data-maint-tab]'),
@@ -340,14 +403,36 @@
     }
   }
 
-  function updateModalBodyLock() {
-    const anyOpen = [
+  function isAnyBlockingOverlayOpen() {
+    const updateModal = els.appUpdateModal || document.getElementById('app-update-modal');
+    const helpModal = document.getElementById('help-modal');
+    const mcpTokenModal = document.getElementById('mcp-token-modal');
+    const modalOpen = [
       els.itemModal,
       els.confirmModal,
       els.storeModal,
       els.catalogModal,
-      els.mergeModal
+      els.mergeModal,
+      updateModal,
+      helpModal,
+      mcpTokenModal
     ].some((m) => m && !m.hidden);
+    return modalOpen || Boolean(state.activeSheetOpen);
+  }
+
+  function updateModalBodyLock() {
+    const anySheetOpen = [els.mobileSettingsSheet, els.mobileActionSheet].some(
+      (s) => s && !s.hidden
+    );
+    state.activeSheetOpen = anySheetOpen;
+    const anyOpen =
+      [
+        els.itemModal,
+        els.confirmModal,
+        els.storeModal,
+        els.catalogModal,
+        els.mergeModal
+      ].some((m) => m && !m.hidden) || anySheetOpen;
     document.body.classList.toggle('modal-open', anyOpen);
   }
 
@@ -384,6 +469,178 @@
     ) {
       state.lastFocusedElement.focus();
       state.lastFocusedElement = null;
+    }
+    if (!isAnyBlockingOverlayOpen() && pendingRemoteRefresh) {
+      flushPendingRemoteRefresh();
+    }
+  }
+
+  function openMobileSettingsSheet() {
+    if (!els.mobileSettingsSheet) return;
+    if (els.mobileVersionText && els.sidebarVersionText) {
+      els.mobileVersionText.textContent = els.sidebarVersionText.textContent;
+    }
+    syncLocaleControls();
+    if (typeof Data.getSyncStatus === 'function') {
+      updateSyncStatusUI(Data.getSyncStatus());
+    }
+    els.mobileSettingsSheet.hidden = false;
+    updateModalBodyLock();
+    updateMobileBottomNav();
+  }
+
+  function closeMobileSettingsSheet() {
+    if (!els.mobileSettingsSheet || els.mobileSettingsSheet.hidden) return;
+    els.mobileSettingsSheet.hidden = true;
+    updateModalBodyLock();
+    updateMobileBottomNav();
+    if (!isAnyBlockingOverlayOpen() && pendingRemoteRefresh) {
+      flushPendingRemoteRefresh();
+    }
+  }
+
+  function openActionSheet(title, actions) {
+    if (!els.mobileActionSheet || !els.mobileActionSheetList) return;
+    els.mobileActionSheetTitle.textContent = title || tr('item.moreActionsAria', null, 'Műveletek');
+    els.mobileActionSheetList.innerHTML = '';
+    actions.forEach((act) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mobile-action-btn${act.danger ? ' is-danger' : ''}`;
+      btn.textContent = act.label;
+      btn.addEventListener('click', () => {
+        closeActionSheet();
+        if (typeof act.onClick === 'function') act.onClick();
+      });
+      els.mobileActionSheetList.appendChild(btn);
+    });
+    els.mobileActionSheet.hidden = false;
+    updateModalBodyLock();
+  }
+
+  function closeActionSheet() {
+    if (!els.mobileActionSheet || els.mobileActionSheet.hidden) return;
+    els.mobileActionSheet.hidden = true;
+    updateModalBodyLock();
+    if (!isAnyBlockingOverlayOpen() && pendingRemoteRefresh) {
+      flushPendingRemoteRefresh();
+    }
+  }
+
+  function markNewlyAddedIds(itemIds, listIds) {
+    const markSet = (targetSet, prefix, ids) => {
+      if (!Array.isArray(ids)) return;
+      ids.forEach((id) => {
+        if (!id) return;
+        const key = `${prefix}:${id}`;
+        targetSet.add(id);
+        if (newlyAddedTimers.has(key)) {
+          clearTimeout(newlyAddedTimers.get(key));
+        }
+        newlyAddedTimers.set(
+          key,
+          setTimeout(() => {
+            targetSet.delete(id);
+            newlyAddedTimers.delete(key);
+            document
+              .querySelectorAll(
+                prefix === 'item'
+                  ? `.item-card[data-id="${CSS.escape(id)}"]`
+                  : `.list-card[data-list-open="${CSS.escape(id)}"]`
+              )
+              .forEach((el) => el.classList.remove('is-newly-added'));
+          }, NEWLY_ADDED_TTL_MS)
+        );
+      });
+    };
+    markSet(newlyAddedItemIds, 'item', itemIds);
+    markSet(newlyAddedListIds, 'list', listIds);
+  }
+
+  function showRemoteRefreshToast(addedItemCount, addedListCount) {
+    if (addedItemCount > 0 && addedListCount > 0) {
+      showFeedback(
+        tr(
+          'sync.remoteAddedBoth',
+          { lists: addedListCount, items: addedItemCount },
+          `${addedListCount} új lista és ${addedItemCount} új tétel érkezett.`
+        ),
+        { durationMs: 3400 }
+      );
+    } else if (addedItemCount > 0) {
+      showFeedback(
+        tr(
+          'sync.remoteAddedItems',
+          { count: addedItemCount },
+          `${addedItemCount} új tétel érkezett a listára.`
+        ),
+        { durationMs: 3400 }
+      );
+    } else if (addedListCount > 0) {
+      showFeedback(
+        tr(
+          'sync.remoteAddedLists',
+          { count: addedListCount },
+          `${addedListCount} új lista érkezett.`
+        ),
+        { durationMs: 3400 }
+      );
+    }
+  }
+
+  function applyRemoteRefreshWithScroll(addedItemIds, addedListIds) {
+    const savedScrollY = window.scrollY || 0;
+    populateSelects();
+    if (state.view === 'list' && state.activeListId && !Data.getListById(state.activeListId)) {
+      state.view = 'overview';
+      state.activeListId = null;
+    }
+    if (state.storeId !== 'all' && typeof Data.getStoreById === 'function' && !Data.getStoreById(state.storeId)) {
+      state.storeId = 'all';
+    }
+    markNewlyAddedIds(addedItemIds, addedListIds);
+    render();
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: savedScrollY, behavior: 'auto' });
+    });
+    showRemoteRefreshToast(addedItemIds.length, addedListIds.length);
+  }
+
+  function flushPendingRemoteRefresh() {
+    if (!pendingRemoteRefresh || isAnyBlockingOverlayOpen()) return;
+    pendingRemoteRefresh = false;
+    const itemIds = Array.from(pendingAddedItemIds);
+    const listIds = Array.from(pendingAddedListIds);
+    pendingAddedItemIds.clear();
+    pendingAddedListIds.clear();
+    applyRemoteRefreshWithScroll(itemIds, listIds);
+  }
+
+  async function runRemoteRevisionCheck() {
+    if (!Data || typeof Data.checkRemoteRevision !== 'function') return;
+    if (document.visibilityState !== 'visible') return;
+    if (remoteCheckInFlight) return;
+    remoteCheckInFlight = true;
+    try {
+      const res = await Data.checkRemoteRevision({ skipNotify: true });
+      if (!res || res.offline || res.ok === false) return;
+      const addedItemIds = Array.isArray(res.addedItemIds) ? res.addedItemIds : [];
+      const addedListIds = Array.isArray(res.addedListIds) ? res.addedListIds : [];
+      const hasChanges = Boolean(res.changed || res.updated || addedItemIds.length > 0 || addedListIds.length > 0);
+      if (!hasChanges) return;
+
+      if (isAnyBlockingOverlayOpen()) {
+        pendingRemoteRefresh = true;
+        addedItemIds.forEach((id) => pendingAddedItemIds.add(id));
+        addedListIds.forEach((id) => pendingAddedListIds.add(id));
+        return;
+      }
+
+      applyRemoteRefreshWithScroll(addedItemIds, addedListIds);
+    } catch (_) {
+      // Offline or transient error: keep current known list intact
+    } finally {
+      remoteCheckInFlight = false;
     }
   }
 
@@ -534,6 +791,23 @@
     render();
   }
 
+  function updateMobileBottomNav() {
+    if (!els.mobileNavOverview) return;
+    const settingsOpen = els.mobileSettingsSheet && !els.mobileSettingsSheet.hidden;
+    const isOverview = !settingsOpen && (state.view === 'overview' || state.view === 'list');
+    const isCatalog = !settingsOpen && state.view === 'maintenance' && state.maintTab === 'catalog';
+    const isStores = !settingsOpen && state.view === 'maintenance' && state.maintTab === 'stores';
+
+    els.mobileNavOverview.classList.toggle('is-active', isOverview);
+    els.mobileNavOverview.setAttribute('aria-current', isOverview ? 'page' : 'false');
+    els.mobileNavCatalog.classList.toggle('is-active', isCatalog);
+    els.mobileNavCatalog.setAttribute('aria-current', isCatalog ? 'page' : 'false');
+    els.mobileNavStores.classList.toggle('is-active', isStores);
+    els.mobileNavStores.setAttribute('aria-current', isStores ? 'page' : 'false');
+    els.mobileNavSettings.classList.toggle('is-active', Boolean(settingsOpen));
+    els.mobileNavSettings.setAttribute('aria-expanded', String(Boolean(settingsOpen)));
+  }
+
   function updateChrome() {
     const allLists = Data.getListSummaries({ includeArchived: true }) || [];
     const activeCount = allLists.filter((l) => !l.archived).length;
@@ -543,6 +817,7 @@
     els.navMaintenance.classList.toggle('is-active', state.view === 'maintenance');
     els.navOverview.setAttribute('aria-current', state.view === 'overview' ? 'page' : 'false');
     els.navMaintenance.setAttribute('aria-current', state.view === 'maintenance' ? 'page' : 'false');
+    updateMobileBottomNav();
 
     els.viewOverview.hidden = state.view !== 'overview';
     els.viewList.hidden = state.view !== 'list';
@@ -606,9 +881,11 @@
       const pendingTotal = list.pendingTotal ?? 0;
       const isArchived = Boolean(list.archived);
 
+      const isNewlyAdded = newlyAddedListIds.has(list.id);
+
       return `
         <article
-          class="list-card${isArchived ? ' is-archived' : ''}"
+          class="list-card${isArchived ? ' is-archived' : ''}${isNewlyAdded ? ' is-newly-added' : ''}"
           data-list-open="${escapeHtml(list.id)}"
           tabindex="0"
           role="button"
@@ -616,7 +893,21 @@
         >
           <div class="list-card-header">
             <h3 class="list-card-title">${escapeHtml(list.name)}</h3>
-            ${isArchived ? `<span class="archived-badge">${escapeHtml(tr('overview.archivedBadge', null, 'Archivált'))}</span>` : ''}
+            <div class="list-card-header-right">
+              ${isArchived ? `<span class="archived-badge">${escapeHtml(tr('overview.archivedBadge', null, 'Archivált'))}</span>` : ''}
+              <button
+                type="button"
+                class="list-card-more-btn"
+                data-list-action="more"
+                data-id="${escapeHtml(list.id)}"
+                aria-label="${escapeHtml(tr('list.moreActionsAria', null, 'Lista műveletei'))}"
+              >⋯</button>
+            </div>
+          </div>
+
+          <div class="list-card-compact-meta">
+            <span class="list-card-compact-count">${pendingCount}/${totalCount}</span>
+            <span class="list-card-compact-total">${escapeHtml(Data.formatPrice(pendingTotal))}</span>
           </div>
 
           <div class="list-card-stats">
@@ -830,7 +1121,55 @@
     els.sidebarPendingCount.textContent = tr('filter.itemCount', { count: summary.pendingCount }, `${summary.pendingCount} tétel`);
     els.sidebarPurchasedCount.textContent = tr('filter.itemCount', { count: summary.purchasedCount }, `${summary.purchasedCount} tétel`);
     els.sidebarPendingTotal.textContent = pendingFormatted;
+    if (els.mobileStatRemaining) {
+      els.mobileStatRemaining.textContent = tr(
+        'list.groupRemaining',
+        { count: summary.pendingCount },
+        `Hátralévő: ${summary.pendingCount} tétel`
+      );
+    }
+    if (els.mobileStatTotal) {
+      els.mobileStatTotal.textContent = pendingFormatted;
+    }
     els.btnClearPurchased.hidden = summary.purchasedCount === 0;
+  }
+
+  function renderMobileListFilters(items) {
+    if (!els.mobileListFilters) return;
+    const chips = [];
+    const statusOptions = [
+      { id: 'all', label: tr('filter.all', null, 'Összes') },
+      { id: 'pending', label: tr('filter.pending', null, 'Megvásárolandó') },
+      { id: 'purchased', label: tr('filter.purchased', null, 'Megvásárolt') }
+    ];
+    statusOptions.forEach((opt) => {
+      const active = state.status === opt.id;
+      chips.push(
+        `<button type="button" class="mobile-chip${active ? ' is-active' : ''}" data-mobile-status="${opt.id}" aria-pressed="${active}">${escapeHtml(opt.label)}</button>`
+      );
+    });
+
+    const stores = typeof Data.getStores === 'function' ? Data.getStores() : [];
+    const counts = getStoreCounts(items);
+    const activeStores = stores.filter((s) => (counts[s.id] || 0) > 0 || state.storeId === s.id);
+    if (activeStores.length > 0) {
+      const allActive = state.storeId === 'all';
+      chips.push(`<span class="mobile-chip-sep" aria-hidden="true"></span>`);
+      chips.push(
+        `<button type="button" class="mobile-chip${allActive ? ' is-active' : ''}" data-mobile-store="all" aria-pressed="${allActive}">${escapeHtml(tr('filter.allStores', null, 'Összes üzlet'))}</button>`
+      );
+      activeStores.forEach((store) => {
+        const active = state.storeId === store.id;
+        chips.push(
+          `<button type="button" class="mobile-chip${active ? ' is-active' : ''}" data-mobile-store="${escapeHtml(store.id)}" aria-pressed="${active}">` +
+            `<span class="store-dot" style="background: ${escapeHtml(store.color || '#64748b')};" aria-hidden="true"></span>` +
+            `${escapeHtml(getStoreLabel(store))}` +
+          `</button>`
+        );
+      });
+    }
+
+    els.mobileListFilters.innerHTML = chips.join('');
   }
 
   function getActiveViewLabel() {
@@ -861,9 +1200,11 @@
     const priceText = priceValue > 0 ? Data.formatPrice(priceValue) : tr('list.noPrice', null, 'Nincs ár megadva');
     const isPurchased = Boolean(item.purchased);
     const anyStoreFlag = isAnyStore(store);
+    const isNewlyAdded = newlyAddedItemIds.has(item.id);
+    const priceDisplayMobile = priceValue > 0 ? Data.formatPrice(priceValue) : '';
 
     return `
-      <article class="item-card${isPurchased ? ' is-purchased' : ''}" data-id="${escapeHtml(item.id)}">
+      <article class="item-card${isPurchased ? ' is-purchased' : ''}${isNewlyAdded ? ' is-newly-added' : ''}" data-id="${escapeHtml(item.id)}">
         <div class="item-card-header">
           <button
             type="button"
@@ -873,7 +1214,7 @@
             aria-pressed="${isPurchased}"
             aria-label="${escapeHtml(isPurchased ? tr('list.toggleToPendingAria', null, 'Visszaállítás megvásárolandónak') : tr('list.toggleToPurchasedAria', null, 'Megjelölés megvásároltként'))}"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m5 12 5 5L20 7" />
             </svg>
           </button>
@@ -881,7 +1222,8 @@
           <div class="item-main">
             <h3 class="item-name">${escapeHtml(item.name)}</h3>
             <div class="item-badges">
-              <span class="category-badge">
+              <span class="item-qty-inline">${escapeHtml(qty)} ${escapeHtml(unit)}</span>
+              <span class="category-badge item-category-chip">
                 <span class="cat-dot" style="background: ${escapeHtml(cat.color || '#64748b')};" aria-hidden="true"></span>
                 ${escapeHtml(getCategoryDisplayLabel(cat))}
               </span>
@@ -893,6 +1235,17 @@
                 ${escapeHtml(isPurchased ? tr('list.statusPurchased', null, 'Megvásárolva') : tr('list.statusPending', null, 'Várakozik'))}
               </span>
             </div>
+          </div>
+
+          <div class="item-row-right">
+            <span class="item-price-mobile${priceValue > 0 ? '' : ' is-empty'}">${escapeHtml(priceDisplayMobile)}</span>
+            <button
+              type="button"
+              class="item-more-btn"
+              data-action="more"
+              data-id="${escapeHtml(item.id)}"
+              aria-label="${escapeHtml(tr('item.moreActionsAria', null, 'Tétel műveletei'))}"
+            >⋯</button>
           </div>
         </div>
 
@@ -973,6 +1326,7 @@
     updateStatusFilterButtons(summary);
     renderCategoryFilters(state.items);
     renderStoreFilters(state.items);
+    renderMobileListFilters(state.items);
     updateSummary(summary);
 
     const viewLabel = getActiveViewLabel();
@@ -980,11 +1334,24 @@
     els.listCount.textContent = tr('list.resultCount', { count: filtered.length }, `${filtered.length} találat`);
     els.btnClearSearch.hidden = state.query.length === 0;
 
-    const isCategoryMode = state.groupMode !== 'store';
-    els.groupByCategory.classList.toggle('is-active', isCategoryMode);
-    els.groupByCategory.setAttribute('aria-pressed', String(isCategoryMode));
-    els.groupByStore.classList.toggle('is-active', !isCategoryMode);
-    els.groupByStore.setAttribute('aria-pressed', String(!isCategoryMode));
+    const isStoreCategory = state.groupMode === 'store_category';
+    const isCategoryMode = state.groupMode === 'category';
+    const isCreatedMode = state.groupMode === 'created';
+
+    if (els.groupByStoreCategory) {
+      els.groupByStoreCategory.classList.toggle('is-active', isStoreCategory);
+      els.groupByStoreCategory.setAttribute('aria-pressed', String(isStoreCategory));
+    }
+    if (els.groupByCategory) {
+      els.groupByCategory.classList.toggle('is-active', isCategoryMode);
+      els.groupByCategory.setAttribute('aria-pressed', String(isCategoryMode));
+    }
+    if (els.groupByCreated) {
+      els.groupByCreated.classList.toggle('is-active', isCreatedMode);
+      els.groupByCreated.setAttribute('aria-pressed', String(isCreatedMode));
+    }
+
+    els.itemsContainer.dataset.groupMode = state.groupMode;
 
     if (filtered.length > 0) {
       const groups = Data.groupItems(filtered, state.groupMode) || [];
@@ -992,21 +1359,25 @@
       els.itemsContainer.innerHTML = groups
         .map((group) => {
           const isAny = Boolean(group.isAnyStore || group.key === ANY_STORE_ID);
-          const groupLabel = isCategoryMode
-            ? getCategoryDisplayLabel(group.key, group.label)
-            : isAny
-              ? tr('store.any', null, 'Bárhol')
-              : group.label;
+          let groupLabel = group.label || '';
+          if (isCategoryMode) {
+            groupLabel = getCategoryDisplayLabel(group.key, group.label);
+          } else if (isStoreCategory && isAny) {
+            groupLabel = tr('store.any', null, 'Bárhol');
+          } else if (isCreatedMode && !groupLabel) {
+            groupLabel = tr('list.groupCreated', null, 'Felvétel sorrendje');
+          }
+          const dotClass = isCategoryMode ? 'cat-dot' : 'store-dot';
           return `
             <section class="group-section">
-              <header class="group-header${isAny && !isCategoryMode ? ' is-any-store' : ''}">
+              <header class="group-header${isAny && isStoreCategory ? ' is-any-store' : ''}">
                 <div class="group-header-title">
-                  <span class="${isCategoryMode ? 'cat-dot' : 'store-dot'}" style="background: ${escapeHtml(group.color || '#64748b')};" aria-hidden="true"></span>
+                  <span class="${dotClass}" style="background: ${escapeHtml(group.color || '#64748b')};" aria-hidden="true"></span>
                   <span>${escapeHtml(groupLabel)}</span>
                 </div>
                 <div class="group-header-meta">
-                  <span>${escapeHtml(tr('list.groupRemaining', { count: group.pendingCount }, `Hátralévő: ${group.pendingCount} tétel`))}</span>
-                  <span class="group-header-total">${escapeHtml(Data.formatPrice(group.pendingTotal))}</span>
+                  <span>${escapeHtml(tr('list.groupRemaining', { count: group.pendingCount ?? 0 }, `Hátralévő: ${group.pendingCount ?? 0} tétel`))}</span>
+                  <span class="group-header-total">${escapeHtml(Data.formatPrice(group.pendingTotal ?? 0))}</span>
                 </div>
               </header>
               <div class="items-grid">
@@ -1802,6 +2173,21 @@
 
     els.syncStatusText.textContent = label;
     els.syncStatusBadge.title = title;
+
+    if (els.mobileSyncStatusBadge && els.mobileSyncStatusText) {
+      els.mobileSyncStatusBadge.classList.remove(
+        'is-idle',
+        'is-syncing',
+        'is-synced',
+        'is-offline',
+        'is-error'
+      );
+      els.mobileSyncStatusBadge.classList.add(`is-${syncState}`);
+      els.mobileSyncStatusBadge.setAttribute('aria-busy', String(syncState === 'syncing'));
+      els.mobileSyncStatusBadge.disabled = syncState === 'syncing';
+      els.mobileSyncStatusText.textContent = label;
+      els.mobileSyncStatusBadge.title = title;
+    }
   }
 
   function bindEvents() {
@@ -1821,22 +2207,103 @@
         I18N.setCurrency(els.currencySelect.value);
       });
     }
+    if (els.mobileCurrencySelect) {
+      els.mobileCurrencySelect.addEventListener('change', () => {
+        if (!I18N) return;
+        I18N.setCurrency(els.mobileCurrencySelect.value);
+      });
+    }
 
     // Manual server sync trigger
+    const triggerManualSync = () => {
+      if (Data && typeof Data.syncNow === 'function') {
+        Promise.resolve(Data.syncNow()).catch((err) => {
+          showFeedback(
+            tr(
+              'sync.feedbackError',
+              { error: err && err.message ? err.message : tr('sync.unknownError', null, 'ismeretlen hiba') },
+              `Szinkronizálási hiba: ${err && err.message ? err.message : 'ismeretlen hiba'}`
+            ),
+            { isError: true }
+          );
+        });
+      }
+    };
     if (els.syncStatusBadge) {
-      els.syncStatusBadge.addEventListener('click', () => {
-        if (Data && typeof Data.syncNow === 'function') {
-          Promise.resolve(Data.syncNow()).catch((err) => {
-            showFeedback(
-              tr(
-                'sync.feedbackError',
-                { error: err && err.message ? err.message : tr('sync.unknownError', null, 'ismeretlen hiba') },
-                `Szinkronizálási hiba: ${err && err.message ? err.message : 'ismeretlen hiba'}`
-              ),
-              { isError: true }
-            );
-          });
+      els.syncStatusBadge.addEventListener('click', triggerManualSync);
+    }
+    if (els.mobileSyncStatusBadge) {
+      els.mobileSyncStatusBadge.addEventListener('click', triggerManualSync);
+    }
+
+    // Mobile bottom navigation
+    if (els.mobileNavOverview) {
+      els.mobileNavOverview.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        switchView('overview');
+      });
+    }
+    if (els.mobileNavCatalog) {
+      els.mobileNavCatalog.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        state.maintTab = 'catalog';
+        switchView('maintenance');
+      });
+    }
+    if (els.mobileNavStores) {
+      els.mobileNavStores.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        state.maintTab = 'stores';
+        switchView('maintenance');
+      });
+    }
+    if (els.mobileNavSettings) {
+      els.mobileNavSettings.addEventListener('click', () => {
+        if (els.mobileSettingsSheet && !els.mobileSettingsSheet.hidden) {
+          closeMobileSettingsSheet();
+        } else {
+          openMobileSettingsSheet();
         }
+      });
+    }
+
+    // Mobile settings sheet actions
+    if (els.btnCloseMobileSettings) {
+      els.btnCloseMobileSettings.addEventListener('click', closeMobileSettingsSheet);
+    }
+    if (els.mobileSettingsSheet) {
+      els.mobileSettingsSheet.addEventListener('click', (event) => {
+        if (event.target === els.mobileSettingsSheet) closeMobileSettingsSheet();
+      });
+    }
+    if (els.mobileBtnOpenMcp) {
+      els.mobileBtnOpenMcp.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        state.maintTab = 'mcp';
+        switchView('maintenance');
+      });
+    }
+    if (els.mobileBtnOpenHelp) {
+      els.mobileBtnOpenHelp.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        const helpBtn = document.getElementById('btn-open-help');
+        if (helpBtn) helpBtn.click();
+      });
+    }
+    if (els.mobileBtnCheckUpdate) {
+      els.mobileBtnCheckUpdate.addEventListener('click', () => {
+        closeMobileSettingsSheet();
+        if (els.btnCheckUpdate) els.btnCheckUpdate.click();
+      });
+    }
+
+    // Mobile action sheet
+    if (els.btnCloseActionSheet) {
+      els.btnCloseActionSheet.addEventListener('click', closeActionSheet);
+    }
+    if (els.mobileActionSheet) {
+      els.mobileActionSheet.addEventListener('click', (event) => {
+        if (event.target === els.mobileActionSheet) closeActionSheet();
       });
     }
     // Sidebar nav
@@ -1876,7 +2343,24 @@
       const actionBtn = event.target.closest('[data-list-action]');
       if (actionBtn) {
         event.stopPropagation();
-        handleListAction(actionBtn.dataset.listAction, actionBtn.dataset.id);
+        const act = actionBtn.dataset.listAction;
+        const listId = actionBtn.dataset.id;
+        if (act === 'more') {
+          const list = Data.getListById(listId);
+          if (!list) return;
+          const isArchived = Boolean(list.archived);
+          openActionSheet(list.name, [
+            { label: tr('action.rename', null, 'Átnevezés'), onClick: () => handleListAction('rename', listId) },
+            { label: tr('action.duplicate', null, 'Másolás'), onClick: () => handleListAction('duplicate', listId) },
+            {
+              label: isArchived ? tr('action.unarchive', null, 'Visszaállítás') : tr('action.archive', null, 'Archiválás'),
+              onClick: () => handleListAction(isArchived ? 'unarchive' : 'archive', listId)
+            },
+            { label: tr('action.delete', null, 'Törlés'), danger: true, onClick: () => handleListAction('delete', listId) }
+          ]);
+          return;
+        }
+        handleListAction(act, listId);
         return;
       }
 
@@ -1918,14 +2402,38 @@
       render();
     });
 
-    els.groupByCategory.addEventListener('click', () => {
-      state.groupMode = 'category';
+    if (els.mobileListFilters) {
+      els.mobileListFilters.addEventListener('click', (event) => {
+        const statusBtn = event.target.closest('[data-mobile-status]');
+        if (statusBtn) {
+          state.status = statusBtn.dataset.mobileStatus || 'all';
+          render();
+          return;
+        }
+        const storeBtn = event.target.closest('[data-mobile-store]');
+        if (storeBtn) {
+          state.storeId = storeBtn.dataset.mobileStore || 'all';
+          render();
+        }
+      });
+    }
+
+    const setGroupMode = (mode) => {
+      if (!VALID_SORT_MODES.includes(mode)) return;
+      state.groupMode = mode;
+      saveSortMode(mode);
       render();
-    });
-    els.groupByStore.addEventListener('click', () => {
-      state.groupMode = 'store';
-      render();
-    });
+    };
+
+    if (els.groupByStoreCategory) {
+      els.groupByStoreCategory.addEventListener('click', () => setGroupMode('store_category'));
+    }
+    if (els.groupByCategory) {
+      els.groupByCategory.addEventListener('click', () => setGroupMode('category'));
+    }
+    if (els.groupByCreated) {
+      els.groupByCreated.addEventListener('click', () => setGroupMode('created'));
+    }
 
     els.searchInput.addEventListener('input', () => {
       state.query = els.searchInput.value;
@@ -1986,9 +2494,48 @@
 
     els.itemsContainer.addEventListener('click', (event) => {
       const target = event.target.closest('[data-action]');
-      if (!target) return;
+      if (!target) {
+        // Mobilon a sor fő részére koppintva is kipipálható
+        if (window.innerWidth <= 768) {
+          const card = event.target.closest('.item-card[data-id]');
+          if (card && !event.target.closest('button, a, input, select')) {
+            const id = card.dataset.id;
+            const result = Data.togglePurchased(id);
+            if (result && result.ok) {
+              render();
+            } else if (result && result.error) {
+              showFeedback(result.error, { isError: true });
+            }
+          }
+        }
+        return;
+      }
       const { action, id } = target.dataset;
       if (!id) return;
+
+      if (action === 'more') {
+        const item = state.items.find((entry) => entry.id === id);
+        if (!item) return;
+        openActionSheet(item.name, [
+          {
+            label: tr('action.edit', null, 'Szerkesztés'),
+            onClick: () => openItemModal(item)
+          },
+          {
+            label: tr('action.delete', null, 'Törlés'),
+            danger: true,
+            onClick: () => {
+              const delBtn = els.itemsContainer.querySelector(
+                `[data-action="delete"][data-id="${CSS.escape(id)}"]`
+              );
+              if (delBtn) {
+                delBtn.click();
+              }
+            }
+          }
+        ]);
+        return;
+      }
 
       if (action === 'toggle') {
         const result = Data.togglePurchased(id);
@@ -2272,6 +2819,16 @@
 
     // Global keyboard: Escape & Focus Trap
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (els.mobileActionSheet && !els.mobileActionSheet.hidden) {
+          closeActionSheet();
+          return;
+        }
+        if (els.mobileSettingsSheet && !els.mobileSettingsSheet.hidden) {
+          closeMobileSettingsSheet();
+          return;
+        }
+      }
       const openModal = getOpenModalElement();
       if (!openModal) return;
 
@@ -2364,6 +2921,35 @@
       Promise.resolve(Data.initServerSync()).catch((err) => {
         console.warn('Szerveres szinkron indítási hiba:', err);
       });
+    }
+
+    // Automatikus háttérfrissítés előtérbe kerüléskor és 12 másodpercenként
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        runRemoteRevisionCheck();
+      }
+    });
+    window.addEventListener('focus', () => {
+      runRemoteRevisionCheck();
+    });
+    if (remoteRefreshTimer) {
+      clearInterval(remoteRefreshTimer);
+    }
+    remoteRefreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        runRemoteRevisionCheck();
+      }
+    }, REMOTE_REFRESH_INTERVAL_MS);
+
+    // Figyeljük a külső modálok (pl. app-update-modal) bezárását is
+    const appUpdateModalEl = document.getElementById('app-update-modal');
+    if (appUpdateModalEl && typeof MutationObserver === 'function') {
+      const obs = new MutationObserver(() => {
+        if (!isAnyBlockingOverlayOpen() && pendingRemoteRefresh) {
+          flushPendingRemoteRefresh();
+        }
+      });
+      obs.observe(appUpdateModalEl, { attributes: true, attributeFilter: ['hidden'] });
     }
   }
 

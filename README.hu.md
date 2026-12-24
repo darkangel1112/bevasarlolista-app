@@ -1,6 +1,6 @@
 **[English documentation (README.md)](README.md)**
 
-# Bevásárlólista PWA — v1.0.0
+# Bevásárlólista PWA — v1.1.0
 
 Modern, sötét vezérlőpult stílusú, telefonra is telepíthető (PWA) bevásárlólista alkalmazás **SQLite adatbázissal**, **több lista kezeléssel**, **üzletenkénti csoportosítással**, **okos tételtörzzsel**, **kereshető súgóval**, **magyar/angol felülettel és pénznem-választással**, **beépített, opcionális OpenAI-kompatibilis AI asszisztenssel**, valamint beépített **MCP szerverrel (`POST /mcp`)**.
 
@@ -16,12 +16,33 @@ Nincs `npm install`, nincs `pip install`, nincs build lépés — **kizárólag 
 ## Mit tud az alkalmazás?
 
 - **Több bevásárlólista:** listaáttekintő kártyákkal, új lista, átnevezés, másolás, archiválás / visszaállítás, törlés megerősítéssel.
-- **Üzletek és csoportosítás:** 10 előre felvett üzlet + védett *Bárhol* rendszerérték, új üzlet színválasztóval, **Kategória / Üzlet** csoportosítás-kapcsoló, szakaszonkénti részösszegek.
+- **Üzletek és csoportosítás:** 10 előre felvett üzlet + védett *Bárhol* rendszerérték, új üzlet színválasztóval, **Üzlet + kategória / Kategória / Felvétel sorrendje** rendezési módok (az üzleteken belül bolti kategóriasorrendben), valamint szakaszonkénti részösszegek.
+- **Mobil nézet:** Tömör, egy kézzel is kényelmes sorok, **44×44 px**-es érintőbarát kipipáló gombok, alsó navigációs sáv és gyors **Üzlet + kategória** rendezés vásárlás közben.
+- **Automatikus frissítés:** Előtérbe kerüléskor azonnal, nyitott állapotban pedig **12 másodpercenként** ellenőrzi a könnyű `GET /api/revision` végpontot, és csak valódi szerveroldali változáskor tölt le új állapotot — miközben védi a nyitott űrlapokat és a még szinkronizálásra váró helyi módosításokat.
+- **Asztali és mobil PWA:** Önálló alkalmazásként telepíthető asztali gépre (Chrome / Edge) és telefonra is, `localStorage` gyorsítótárral és Service Workerrel.
 - **Ár- és mennyiségmentes tételtörzs:** automatikus, ékezetmentes részszó-javaslatok gépelés közben. A törzs **nem tárol árat és mennyiséget** (csak nevet, kategóriát, alapértelmezett mértékegységet és üzletet) — árazni és mennyiséget megadni mindig magán a listán lehet.
 - **Karbantartás és biztonság:** listák, üzletek és tételtörzs kezelése egy helyen (törzsbejegyzések összevonása is). Tétel törlésénél és „Megvásároltak törlése” gombnál **10 másodperces Visszavonás (Undo)**; lista-, üzlet- és törzstörlésnél megerősítő ablak.
 - **Opcionális OpenAI-kompatibilis AI asszisztens:** mozgatható lebegő chat ikon, végpont + API kulcs (csak a szerveren tárolva), modell-lekérdezés, saját név, 4 rendszerprompt sablon, diktálás, szöveg/kép/PDF csatolmányok, tool calling és **jóváhagyási gomb** minden törlő műveletnél.
 - **Magyar / angol felület és pénznem:** váltható nyelv és pénznem a beállításokban.
 - **Offline PWA + SQLite szinkron:** minden adat a `data/bevasarlolista.db` SQLite fájlban él, mellette a böngészőben `localStorage` gyorsítótárral és Service Workerrel.
+
+---
+
+## Telepítés asztali gépre és mobilra (PWA)
+
+Az alkalmazás önálló ablakban (böngészősávok nélkül) telepíthető asztali gépre és telefonra is:
+
+### Asztali gép (Chrome / Edge)
+
+1. Nyisd meg az alkalmazást **Google Chrome** vagy **Microsoft Edge** böngészőben (`http://127.0.0.1:8080`, `http://localhost:8080`, vagy `https://` címen).
+2. Kattints a címsor jobb szélén megjelenő **Telepítés** ikonra (monitor nyíllal / `+` ikon), vagy nyisd meg a böngésző menüjét (`⋮` / `⋯`) → **Bevásárlólista PWA telepítése** (vagy **Alkalmazások → Webhely telepítése alkalmazásként**).
+3. Erősítsd meg a **Telepítés** gombbal — ezután az app megjelenik a Start menüben / Alkalmazások között, és saját ablakban indul.
+
+### Mobil (Android / iOS)
+
+- Távoli szerverről **HTTPS** kapcsolat szükséges (`localhost` kivételével).
+- **Android (Chrome):** Menü (`⋮`) → **Alkalmazás telepítése** / **Hozzáadás a kezdőképernyőhöz**.
+- **iOS (Safari):** **Megosztás** gomb → **Főképernyőhöz adás**.
 
 ---
 

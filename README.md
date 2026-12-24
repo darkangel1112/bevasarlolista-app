@@ -1,6 +1,6 @@
 **[Magyar nyelvű dokumentáció (README.hu.md)](README.hu.md)**
 
-# Shopping List PWA (Bevásárlólista PWA) — v1.0.0
+# Shopping List PWA (Bevásárlólista PWA) — v1.1.0
 
 A modern, dark-dashboard style Progressive Web App (PWA) for managing shopping lists with an **SQLite database**, **multiple lists**, **store-based grouping**, a **smart item catalog**, **searchable help**, **Hungarian/English UI & currency support**, an **optional OpenAI-compatible AI assistant** with voice dictation, and a built-in **MCP Server (`POST /mcp`)**.
 
@@ -16,12 +16,33 @@ No `npm install`, no `pip install`, no build step — runs purely on **Python 3.
 ## Features
 
 - **Multiple Shopping Lists:** Card-based overview, create, rename, duplicate, archive/restore, and delete with confirmation.
-- **Stores & Grouping:** 10 preloaded stores plus a protected *Anywhere* (*Bárhol*) system entry, custom store creation with color picker, **Category / Store** grouping toggle, and per-section subtotals.
+- **Stores & Grouping:** 10 preloaded stores plus a protected *Anywhere* (*Bárhol*) system entry, custom store creation with color picker, **Store + Category / Category / Creation Order** grouping modes (sorting items inside each store in supermarket aisle category order), and per-section subtotals.
+- **Mobile View:** Compact one-handed item rows, **44×44 px** touch-friendly checkboxes, bottom navigation bar, and quick **Store + Category** sorting while shopping.
+- **Automatic Background Refresh:** Checks the lightweight `GET /api/revision` endpoint immediately when the app returns to the foreground and every **12 seconds** while open, fetching a full snapshot only when remote changes occur — while protecting any open form or pending local edits.
+- **Desktop & Mobile PWA:** Installable as a standalone app on desktop (Chrome / Edge) as well as mobile devices, with `localStorage` caching and Service Worker offline resilience.
 - **Smart Item Catalog (Price- & Quantity-Free):** Accent-insensitive partial-word autocomplete while typing. The catalog stores only item name, category, default unit, and default store — **never prices or quantities**, which are always set per list.
 - **Maintenance & Safety:** Manage lists, stores, and catalog entries (including merging duplicates) in one place. **10-second Undo** on item deletion and clearing purchased items; confirmation dialogs for list, store, and catalog deletions.
 - **Optional AI Assistant (OpenAI-compatible):** Draggable floating chat widget, custom endpoint & API key (stored server-side only), model discovery, custom assistant name, 4 system prompt presets, voice dictation, text/image/PDF attachments, tool calling, and **confirmation cards** for every destructive action.
 - **Bilingual UI & Currency:** Switch between Hungarian and English interface and choose your preferred currency.
 - **Offline PWA + SQLite Sync:** All data lives in `data/bevasarlolista.db`, backed by browser `localStorage` caching and a Service Worker for offline resilience.
+
+---
+
+## Installing as a Desktop or Mobile PWA
+
+You can install the app as a standalone window (without browser tabs/bars) on both desktop and mobile:
+
+### Desktop (Chrome / Edge)
+
+1. Open the app in **Google Chrome** or **Microsoft Edge** (on `http://127.0.0.1:8080`, `http://localhost:8080`, or over `https://`).
+2. Click the **Install** icon (monitor with a down arrow / `+` icon) on the right side of the address bar, or open the browser menu (`⋮` / `⋯`) → **Install Shopping List PWA** (or **Apps → Install this site as an app**).
+3. Confirm **Install** — the app will appear in your Start menu / Applications / Dock and launch in its own window.
+
+### Mobile (Android / iOS)
+
+- Requires **HTTPS** (except on `localhost`).
+- **Android (Chrome):** Tap the menu (`⋮`) → **Install app** / **Add to Home screen**.
+- **iOS (Safari):** Tap the **Share** button → **Add to Home Screen**.
 
 ---
 

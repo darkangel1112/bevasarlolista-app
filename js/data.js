@@ -36,6 +36,17 @@
     Object.freeze({ id: 'egyeb', label: 'Egyéb', color: '#94a3b8' })
   ]);
 
+  var STORE_CATEGORY_ORDER = Object.freeze([
+    'zoldseg',
+    'hus',
+    'tejtermek',
+    'pekaru',
+    'alapelelmiszer',
+    'ital',
+    'haztartas',
+    'egyeb'
+  ]);
+
   var DEFAULT_UNITS = Object.freeze([
     'db',
     'csomag',
@@ -2148,16 +2159,88 @@
     };
   }
 
+  function getStoreCategoryOrderIndex(categoryId) {
+    var norm = normalizeCategory(categoryId);
+    var idx = STORE_CATEGORY_ORDER.indexOf(norm);
+    return idx === -1 ? STORE_CATEGORY_ORDER.length : idx;
+  }
+
+  function compareCreatedAtAsc(a, b) {
+    var ta = a && a.createdAt ? String(a.createdAt) : '';
+    var tb = b && b.createdAt ? String(b.createdAt) : '';
+    if (ta < tb) {
+      return -1;
+    }
+    if (ta > tb) {
+      return 1;
+    }
+    return 0;
+  }
+
+  function sortItemsByStoreCategoryOrder(arr) {
+    return arr.sort(function (a, b) {
+      var catDiff = getStoreCategoryOrderIndex(a && a.category) - getStoreCategoryOrderIndex(b && b.category);
+      if (catDiff !== 0) {
+        return catDiff;
+      }
+      return compareCreatedAtAsc(a, b);
+    });
+  }
+
   function groupItems(items, mode) {
     ensureMigrated();
     var list = resolveItemsArg(items);
-    var groupMode = mode === 'store' ? 'store' : 'category';
+    var groupMode = 'category';
+    if (mode === 'store' || mode === 'store_category' || mode === 'created') {
+      groupMode = mode;
+    }
     var groupsMap = {};
     var order = [];
 
+    if (groupMode === 'created') {
+      var allGroup = {
+        key: 'all',
+        label: 'Összes tétel',
+        color: '#94a3b8',
+        isAnyStore: false,
+        totalCount: 0,
+        pendingCount: 0,
+        purchasedCount: 0,
+        pendingTotal: 0,
+        items: []
+      };
+      for (var ci = 0; ci < list.length; ci++) {
+        var cItem = list[ci];
+        if (!cItem || typeof cItem !== 'object') {
+          continue;
+        }
+        var cPrice = safePrice(cItem);
+        allGroup.totalCount += 1;
+        if (cItem.purchased) {
+          allGroup.purchasedCount += 1;
+        } else {
+          allGroup.pendingCount += 1;
+          allGroup.pendingTotal += cPrice;
+        }
+        allGroup.items.push(cloneItem(cItem));
+      }
+      if (allGroup.totalCount === 0) {
+        return [];
+      }
+      allGroup.items.sort(function (a, b) {
+        return compareCreatedAtAsc(b, a);
+      });
+      return [allGroup];
+    }
+
     if (groupMode === 'category') {
+      var catMetaById = {};
       for (var c = 0; c < DEFAULT_CATEGORIES.length; c++) {
-        var cat = DEFAULT_CATEGORIES[c];
+        catMetaById[DEFAULT_CATEGORIES[c].id] = DEFAULT_CATEGORIES[c];
+      }
+      for (var co = 0; co < STORE_CATEGORY_ORDER.length; co++) {
+        var catKey = STORE_CATEGORY_ORDER[co];
+        var cat = catMetaById[catKey] || DEFAULT_CATEGORIES[DEFAULT_CATEGORIES.length - 1];
         groupsMap[cat.id] = {
           key: cat.id,
           label: cat.label,
@@ -2200,7 +2283,7 @@
       return catResult;
     }
 
-    // groupMode === 'store'
+    // groupMode === 'store' || groupMode === 'store_category'
     var stores = readStoresRaw();
     for (var s = 0; s < stores.length; s++) {
       var st = stores[s];
@@ -2245,6 +2328,7 @@
     for (var m = 0; m < order.length; m++) {
       var group = groupsMap[order[m]];
       if (group && group.totalCount > 0) {
+        sortItemsByStoreCategoryOrder(group.items);
         storeResult.push(group);
       }
     }
@@ -2637,6 +2721,7 @@
   var syncDirty = false;
   var syncInFlightPromise = null;
   var suppressSyncScheduling = false;
+  var lastKnownRevision = null;
 
   function getSyncStatus() {
     return {
@@ -2849,6 +2934,7 @@
             body: JSON.stringify(payload)
           });
           hasCompletedInitialSync = true;
+          await fetchRemoteRevisionQuietly();
           setSyncStatus({
             state: 'synced',
             lastSyncedAt: (res && res.syncedAt) || nowIso(),
@@ -2942,6 +3028,7 @@
           });
           hasCompletedInitialSync = true;
           syncDirty = false;
+          await fetchRemoteRevisionQuietly();
           setSyncStatus({
             state: 'synced',
             lastSyncedAt: nowIso(),
@@ -2956,6 +3043,7 @@
         }
         hasCompletedInitialSync = true;
         syncDirty = false;
+        await fetchRemoteRevisionQuietly();
         setSyncStatus({
           state: 'synced',
           lastSyncedAt: nowIso(),
@@ -2982,6 +3070,7 @@
 
       hasCompletedInitialSync = true;
       syncDirty = false;
+      await fetchRemoteRevisionQuietly();
       setSyncStatus({
         state: 'synced',
         lastSyncedAt: nowIso(),
@@ -3021,6 +3110,148 @@
 
   var hasCompletedInitialSync = false;
 
+  async function fetchRemoteRevisionQuietly() {
+    try {
+      var revRes = await requestJson('/revision', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (revRes && typeof revRes.revision === 'string') {
+        lastKnownRevision = revRes.revision;
+      }
+    } catch (err) {
+      // Nem kritikus, a következő poll újra megpróbálja
+    }
+  }
+
+  function hasPendingLocalSync() {
+    return Boolean(syncDirty || syncInFlightPromise !== null || syncTimer !== null);
+  }
+
+  function collectAddedIds(prevRecords, nextRecords) {
+    var existing = {};
+    for (var i = 0; i < prevRecords.length; i++) {
+      var rec = prevRecords[i];
+      if (rec && typeof rec.id === 'string') {
+        existing[rec.id] = true;
+      }
+    }
+    var added = [];
+    if (Array.isArray(nextRecords)) {
+      for (var j = 0; j < nextRecords.length; j++) {
+        var nextRec = nextRecords[j];
+        if (nextRec && typeof nextRec.id === 'string' && !hasOwn(existing, nextRec.id)) {
+          added.push(nextRec.id);
+        }
+      }
+    }
+    return added;
+  }
+
+  async function checkRemoteRevision(options) {
+    var skipNotify = Boolean(options && options.skipNotify === true);
+
+    if (hasPendingLocalSync()) {
+      return { ok: true, changed: false, skipped: true };
+    }
+
+    var revRes;
+    try {
+      revRes = await requestJson('/revision', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+    } catch (err) {
+      if (err && err.isOffline) {
+        setSyncStatus({
+          state: 'offline',
+          error: err.message || 'A szerver nem érhető el.',
+          backend: 'local'
+        });
+        return { ok: false, offline: true, changed: false };
+      }
+      return {
+        ok: false,
+        offline: false,
+        changed: false,
+        error: (err && err.message) || 'Nem sikerült ellenőrizni a szerver verzióját.'
+      };
+    }
+
+    if (hasPendingLocalSync()) {
+      return { ok: true, changed: false, skipped: true };
+    }
+
+    var remoteRevision = revRes && typeof revRes.revision === 'string' ? revRes.revision : null;
+    if (lastKnownRevision !== null && remoteRevision !== null && remoteRevision === lastKnownRevision) {
+      return { ok: true, changed: false, revision: remoteRevision };
+    }
+
+    var snapshot;
+    try {
+      snapshot = await requestJson('/snapshot', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+    } catch (snapErr) {
+      if (snapErr && snapErr.isOffline) {
+        setSyncStatus({
+          state: 'offline',
+          error: snapErr.message || 'A szerver nem érhető el.',
+          backend: 'local'
+        });
+        return { ok: false, offline: true, changed: false };
+      }
+      return {
+        ok: false,
+        offline: false,
+        changed: false,
+        error: (snapErr && snapErr.message) || 'Nem sikerült lekérni a szerver állapotát.'
+      };
+    }
+
+    if (hasPendingLocalSync()) {
+      return { ok: true, changed: false, skipped: true };
+    }
+
+    var addedListIds = collectAddedIds(readListsRaw(), snapshot.lists);
+    var addedItemIds = collectAddedIds(readItemsRaw(), snapshot.items);
+
+    applyServerSnapshot(snapshot);
+    if (remoteRevision !== null) {
+      lastKnownRevision = remoteRevision;
+    }
+    hasCompletedInitialSync = true;
+    syncDirty = false;
+    setSyncStatus({
+      state: 'synced',
+      lastSyncedAt: nowIso(),
+      error: null,
+      backend: 'sqlite'
+    });
+
+    if (!skipNotify) {
+      notifyDataChange({
+        source: 'poll',
+        addedListIds: addedListIds,
+        addedItemIds: addedItemIds,
+        lists: readListsRaw(),
+        items: readItemsRaw(),
+        stores: readStoresRaw(),
+        catalog: readCatalogRaw()
+      });
+    }
+
+    return {
+      ok: true,
+      changed: true,
+      revision: remoteRevision,
+      addedListIds: addedListIds,
+      addedItemIds: addedItemIds,
+      snapshot: snapshot
+    };
+  }
+
   async function syncNow() {
     if (syncTimer !== null) {
       clearTimeout(syncTimer);
@@ -3042,6 +3273,7 @@
     ANY_STORE_ID: ANY_STORE_ID,
     DEFAULT_LIST_NAME: DEFAULT_LIST_NAME,
     DEFAULT_CATEGORIES: DEFAULT_CATEGORIES,
+    STORE_CATEGORY_ORDER: STORE_CATEGORY_ORDER,
     DEFAULT_UNITS: DEFAULT_UNITS,
     DEFAULT_STORES: DEFAULT_STORES,
 
@@ -3049,6 +3281,7 @@
 
     // Szinkronizáció
     initServerSync: initServerSync,
+    checkRemoteRevision: checkRemoteRevision,
     syncNow: syncNow,
     getSyncStatus: getSyncStatus,
     onSyncStatusChange: onSyncStatusChange,
